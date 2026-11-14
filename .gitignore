@@ -2,3 +2,6 @@
 .godot/
 /android/
 /build/
+
+# Notes locales
+/claude_task.md
