@@ -1,0 +1,29 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/desservant.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/enemies/desservant_model.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/components/health_component.gd" id="3"]
+[ext_resource type="Resource" path="res://data/enemies/desservant.tres" id="4"]
+
+[sub_resource type="CapsuleShape3D" id="body"]
+radius = 0.32
+height = 1.7
+
+[node name="Desservant" type="CharacterBody3D"]
+collision_layer = 8
+collision_mask = 3
+floor_snap_length = 0.2
+script = ExtResource("1")
+stats = ExtResource("4")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("body")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Model" type="Node3D" parent="Visual"]
+script = ExtResource("2")

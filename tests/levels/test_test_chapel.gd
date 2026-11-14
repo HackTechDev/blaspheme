@@ -49,13 +49,16 @@ func test_nave_can_be_crossed_on_foot() -> void:
 	assert_gt(level.player.global_position.x, 6.0)
 
 
-## M2 : deux Pénitents gardent la chapelle ; le héros y réapparaît.
-func test_chapel_has_penitents_and_respawn() -> void:
+## M3 : trois sortes d'ennemis gardent la chapelle ; le héros y réapparaît.
+func test_chapel_has_enemies_and_respawn() -> void:
 	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
 	get_tree().root.add_child(level)
 	await get_tree().process_frame
-	var enemies := level.find_children("*", "Penitent", true, false)
-	assert_eq(enemies.size(), TestChapel.PENITENTS.size())
+	var enemies := level.find_children("*", "Enemy", true, false)
+	assert_eq(enemies.size(), level.enemies_layout.size())
+	assert_eq(level.find_children("*", "Penitent", true, false).size(), 2)
+	assert_eq(level.find_children("*", "Desservant", true, false).size(), 1)
+	assert_eq(level.find_children("*", "Hierophant", true, false).size(), 1)
 	assert_eq(level.player_ref, level.player)
 	assert_almost_eq(level.spawn_point.x, level.player.global_position.x, 0.01)
 

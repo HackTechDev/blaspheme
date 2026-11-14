@@ -68,7 +68,8 @@ const VAULT_PUSH := Vector3(0.22, 0.05, -0.25)
 ## chaque main).
 const WALL_STRIDE := 0.9
 
-# Attaques : pour chaque type (enchaînement 1 à 3, en l'air, vers le bas),
+# Attaques : pour chaque type (enchaînement 1 à 3, en l'air, vers le bas,
+# parade, contre, exécution, Psaume ; voir `Player.ATTACK_*`),
 # pose aux instants 0 (garde), 1 (fin de la préparation), 2 (fin du coup) et
 # 3 (retour en garde) : main droite (repère du torse), inclinaison du Croc,
 # buste penché (lean) et tourné (twist).
@@ -83,6 +84,15 @@ const ATTACK_HAND: Array = [
 	[Vector3(0.3, 0.2, -0.1), Vector3(0.34, 0.55, 0.28), Vector3(0.08, 0.42, -0.52), Vector3(0.3, 0.2, -0.1)],
 	# Vers le bas : Croc levé, puis planté sous les pieds.
 	[Vector3(0.3, 0.2, -0.1), Vector3(0.22, 0.7, -0.15), Vector3(0.1, -0.25, -0.12), Vector3(0.1, -0.2, -0.12)],
+	# Parade : Croc en travers devant la poitrine, lame dressée.
+	[Vector3(0.27, 0.1, -0.2), Vector3(0.1, 0.42, -0.34), Vector3(0.1, 0.44, -0.32), Vector3(0.27, 0.1, -0.2)],
+	# Contre : ramené à la hanche, puis estoc droit devant.
+	[Vector3(0.27, 0.1, -0.2), Vector3(0.32, 0.25, 0.18), Vector3(0.1, 0.36, -0.62), Vector3(0.27, 0.1, -0.2)],
+	# Exécution : Croc levé haut, puis planté devant, à hauteur d'un homme à
+	# genoux.
+	[Vector3(0.27, 0.1, -0.2), Vector3(0.16, 0.9, -0.08), Vector3(0.12, 0.0, -0.5), Vector3(0.14, 0.05, -0.45)],
+	# Psaume : Croc brandi à la verticale au-dessus de la tête.
+	[Vector3(0.27, 0.1, -0.2), Vector3(0.12, 0.98, -0.12), Vector3(0.12, 1.02, -0.12), Vector3(0.27, 0.1, -0.2)],
 ]
 # Inclinaison du Croc : 0 = lame dans le prolongement de l'avant-bras ;
 # positive, elle bascule vers l'avant du poignet (avant-bras levé : du haut
@@ -93,6 +103,10 @@ const ATTACK_TILT: Array = [
 	[1.15, -1.8, -0.3, 1.15],
 	[1.2, 0.2, 0.0, 1.2],
 	[1.2, 2.9, 0.05, 0.05],
+	[1.15, 2.0, 2.0, 1.15],
+	[1.15, 0.6, 0.12, 1.15],
+	[1.15, 2.9, 0.35, 0.35],
+	[1.15, 0.05, 0.05, 1.15],
 ]
 const ATTACK_LEAN: Array = [
 	[0.0, 0.12, -0.32, -0.05],
@@ -100,6 +114,10 @@ const ATTACK_LEAN: Array = [
 	[0.0, 0.22, -0.55, -0.1],
 	[0.0, 0.05, -0.2, 0.0],
 	[0.0, 0.1, -0.35, -0.3],
+	[0.0, 0.08, 0.06, 0.0],
+	[0.0, 0.12, -0.4, -0.05],
+	[0.0, 0.15, -0.6, -0.4],
+	[0.0, 0.18, 0.22, 0.0],
 ]
 const ATTACK_TWIST: Array = [
 	[0.15, 0.4, -0.35, 0.1],
@@ -107,6 +125,10 @@ const ATTACK_TWIST: Array = [
 	[0.15, 0.2, -0.2, 0.1],
 	[0.0, 0.55, -0.5, 0.0],
 	[0.0, 0.1, 0.0, 0.0],
+	[0.15, 0.35, 0.35, 0.1],
+	[0.15, 0.6, -0.4, 0.1],
+	[0.15, 0.1, 0.0, 0.0],
+	[0.15, 0.0, 0.0, 0.1],
 ]
 
 # Réception lourde (instants 0..1 de la récupération) : un genou à terre,
@@ -515,10 +537,23 @@ func _pose_attack(p: Pose, kind: int, phase: float) -> void:
 	# Bras gauche écarté pour l'équilibre, plus haut au moment du coup.
 	var strike := 1.0 - absf(phase - 1.6) / 1.6
 	p.left = Vector3(-0.36, 0.18 + 0.18 * strike, -0.12 + 0.2 * strike)
-	if kind <= 2:
+	var settle := clampf(phase, 0.0, 1.0) * (1.0 - clampf(phase - 2.0, 0.0, 1.0))
+	if kind == 5:
+		# Parade : main gauche sur le dos de la lame, genoux fléchis.
+		p.left = Vector3(-0.08, 0.4, -0.36).lerp(Vector3(-0.27, 0.06, -0.05), 1.0 - settle)
+		var dip := 0.06 * settle
+		var bend := _knee_bend(dip)
+		p.hips_y = HIP_HEIGHT - dip
+		p.thigh = Vector2(0.25 * settle + bend, -0.2 * settle + bend)
+		p.knee = Vector2(-0.3 * settle - 2.0 * bend, -0.2 * settle - 2.0 * bend)
+	elif kind == 8:
+		# Psaume : main gauche levée, paume vers le ciel ; debout, tête levée.
+		p.left = Vector3(-0.3, 0.06, -0.05).lerp(Vector3(-0.3, 0.75, -0.25), settle)
+		p.head = Vector2(-0.35 * settle, 0.0)
+	if kind <= 2 or kind == 6 or kind == 7:
 		# Fente : jambe gauche devant, droite derrière, bassin abaissé.
 		var lunge := clampf(phase, 0.0, 1.0) * (1.0 - clampf(phase - 2.0, 0.0, 1.0))
-		var deep := 1.4 if kind == 2 else 1.0
+		var deep := 1.4 if kind == 2 or kind == 7 else 1.0
 		var dip := 0.08 * lunge * deep
 		var bend := _knee_bend(dip)
 		p.hips_y = HIP_HEIGHT - dip

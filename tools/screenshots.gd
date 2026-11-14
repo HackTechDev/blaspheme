@@ -8,7 +8,9 @@ extends Node
 ## marche, Croc rangé sur le côté puis sorti ; avec « pixel » : rendu normal,
 ## pixel 270 et pixel 180 (vue large, devant le grand mur, course) ; avec
 ## « combat » : enchaînement, attaques en l'air et vers le bas, Pénitent
-## (repérage, préparation, coup), coup reçu et mort du héros.
+## (repérage, préparation, coup), coup reçu et mort du héros ; avec « m3 » :
+## parade, contre et exécution d'un Pénitent, Psaume, Desservant (taillade,
+## ruée) et Hiérophante (chaînes, revers), puis les trois ennemis de près.
 
 var level: TestChapel
 var out_dir := "user://screenshots"
@@ -55,6 +57,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if mode == "pixel":
 		_pixel_sequence()
+		return
+	if mode == "m3":
+		_m3_sequence()
 		return
 	if mode == "combat":
 		_combat_sequence()
@@ -363,3 +368,103 @@ func _combat_sequence() -> void:
 		_shot("death_%03d" % frame)
 	if frame == 524:
 		get_tree().quit()
+
+
+var _m3_t := 0
+var _m3_step := 0
+
+
+## Parade, contre, exécution, Psaume, puis les deux nouveaux ennemis en
+## action, puis portraits.
+func _m3_sequence() -> void:
+	var p := level.player
+	var c := p.controls
+	var cam := level.camera
+	_m3_t += 1
+	if frame == 2:
+		cam.distance = 5.5
+		cam.elevation = 0.4
+		cam.height = 1.0
+		cam.look_ahead = 0.0
+		cam.follow_rate = 30.0
+		level.set_light_level(1)
+		p.armed = true
+		p.running = false
+		p.teleport(Vector3(3.8, 0.05, 0.0), 1.0)
+		cam.snap()
+	var enemies := get_tree().get_nodes_in_group(&"enemies")
+	var penitent := enemies[0] as Enemy
+	c.attack = false
+	c.parry = false
+	c.psalm = false
+	match _m3_step:
+		0:
+			# Parade au dernier moment de l'annonce.
+			if penitent.state == Enemy.State.WINDUP and penitent.model.telegraph >= 0.85:
+				c.parry = true
+				_next()
+		1:
+			if _m3_t % 2 == 0:
+				_shot("parry_%03d" % frame)
+			if penitent.state == Enemy.State.STAGGER and _m3_t > 6:
+				c.attack = true
+				_next()
+		2:
+			if _m3_t % 2 == 0:
+				_shot("counter_%03d" % frame)
+			if penitent.state == Enemy.State.STUNNED and p.state == Player.State.GROUND and _m3_t > 30:
+				c.attack = true
+				_next()
+		3:
+			if _m3_t % 3 == 0:
+				_shot("execution_%03d" % frame)
+			if _m3_t > 110:
+				p.add_extase(100.0)
+				c.psalm = true
+				_next()
+		4:
+			if _m3_t % 3 == 0:
+				_shot("psalm_%03d" % frame)
+			if _m3_t > 75:
+				p.teleport((enemies[1] as Enemy).global_position + Vector3(-3.0, 0.05, 0.0), 1.0)
+				(enemies[1] as Enemy).facing = -1.0
+				p.health.reset(1000.0)
+				cam.distance = 6.0
+				cam.snap()
+				_next()
+		5:
+			# Desservant : approche, taillade, ruée.
+			if _m3_t % 4 == 0:
+				_shot("desservant_%03d" % frame)
+			if _m3_t > 240:
+				p.teleport((enemies[3] as Enemy).global_position + Vector3(-4.0, 0.05, 0.0), 1.0)
+				cam.distance = 8.0
+				cam.snap()
+				_next()
+		6:
+			if _m3_t % 4 == 0:
+				_shot("hierophant_%03d" % frame)
+			if _m3_t > 300:
+				for enemy in enemies:
+					enemy.process_mode = Node.PROCESS_MODE_DISABLED
+				_next()
+		7:
+			# Portraits : chaque ennemi de près, de profil.
+			var who: Array[int] = [0, 1, 3]
+			var k := _m3_t / 20
+			if k >= who.size():
+				get_tree().quit()
+				return
+			if _m3_t % 20 == 1:
+				var e := enemies[who[k]] as Enemy
+				p.teleport(e.global_position + Vector3(-1.0, 0.05, 0.0), 1.0)
+				cam.distance = 4.5
+				cam.height = 1.0
+				cam.snap()
+			if _m3_t % 20 == 12:
+				_shot("portrait_%d" % k)
+
+
+func _next() -> void:
+	_m3_step += 1
+	_m3_t = 0

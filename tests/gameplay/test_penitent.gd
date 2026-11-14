@@ -49,7 +49,7 @@ func test_attack_is_telegraphed_then_hits() -> void:
 	assert_eq(enemy.state, Penitent.State.WINDUP, "l'éclat précède le coup")
 	assert_gt(await frames_until(func() -> bool: return enemy.state == Penitent.State.STRIKE, 60), -1)
 	await frames_until(func() -> bool: return enemy.state == Penitent.State.RECOVER, 30)
-	assert_almost_eq(player.health.health, player.stats.max_health - enemy.stats.damage, 0.01)
+	assert_almost_eq(player.health.health, player.stats.max_health - enemy.stats.attacks[0].damage, 0.01)
 
 
 func test_roll_avoids_the_sweep() -> void:

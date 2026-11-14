@@ -29,10 +29,18 @@ signal attacked(kind: int)
 signal hit_target(target: Node3D)
 ## Le héros a reçu un coup, puis est mort (avant la réapparition).
 signal hurt(hit: Hit)
+## Parade levée ; parade réussie (coup `hit` paré).
+signal parry_started
+signal parried(hit: Hit)
+## Exécution d'un ennemi étourdi (au moment du coup).
+signal executed(target: Node3D)
+## Psaume lancé (Extase dépensée).
+signal psalm_cast
+signal extase_changed(current: float, maximum: float)
 signal died
 signal respawned
 
-enum State { GROUND, AIR, HANG, CLIMB, ROLL, RECOVER, VAULT, WALL, ATTACK, HURT, DEAD }
+enum State { GROUND, AIR, HANG, CLIMB, ROLL, RECOVER, VAULT, WALL, ATTACK, HURT, DEAD, PARRY }
 
 const MASK_WORLD := 1
 const MASK_PLATFORMS := 2
@@ -40,6 +48,12 @@ const MASK_ENEMIES := 8
 ## Types d'attaque hors enchaînement (0 à 2).
 const ATTACK_AIR := 3
 const ATTACK_DOWN := 4
+## Types d'action du Croc au-delà de l'enchaînement (pour le modèle et
+## `attacked`) : parade, contre, exécution, Psaume.
+const ATTACK_PARRY := 5
+const ATTACK_COUNTER := 6
+const ATTACK_EXECUTION := 7
+const ATTACK_PSALM := 8
 const RADIUS := 0.3
 const STAND_HEIGHT := 1.8
 const LOW_HEIGHT := 0.9
@@ -94,6 +108,8 @@ var _dodge_held := false
 var _run_held := false
 var _weapon_held := false
 var _attack_held := false
+var _parry_held := false
+var _psalm_held := false
 var _up_held := false
 var _down_held := false
 var _jump_buffer := 0.0
@@ -150,6 +166,15 @@ var _hurt_t := 0.0
 ## Invulnérabilité restante après un coup reçu.
 var _invuln_t := 0.0
 var _dead_t := 0.0
+## Extase (jauge remplie en frappant, en parant, en exécutant).
+var extase := 0.0
+var _parry_t := 0.0
+var _parry_success := false
+## Fin de la parade (s depuis son début) : plus tôt après une réussite.
+var _parry_end := 0.0
+## Temps restant pour lancer le contre après une parade réussie.
+var _counter_t := 0.0
+var _execution_target: Enemy
 var _stand_query: CapsuleShape3D
 var _low_query: CapsuleShape3D
 
@@ -188,7 +213,11 @@ func _physics_process(delta: float) -> void:
 	var run_pressed := controls.run_toggle and not _run_held
 	var weapon_pressed := controls.weapon_toggle and not _weapon_held
 	var attack_pressed := controls.attack and not _attack_held
+	var parry_pressed := controls.parry and not _parry_held
+	var psalm_pressed := controls.psalm and not _psalm_held
 	_attack_held = controls.attack
+	_parry_held = controls.parry
+	_psalm_held = controls.psalm
 	_jump_held = controls.jump
 	_dodge_held = controls.dodge
 	_run_held = controls.run_toggle
@@ -211,8 +240,13 @@ func _physics_process(delta: float) -> void:
 	_roll_cooldown = maxf(_roll_cooldown - delta, 0.0)
 	_combo_timer = maxf(_combo_timer - delta, 0.0)
 	_invuln_t = maxf(_invuln_t - delta, 0.0)
+	_counter_t = maxf(_counter_t - delta, 0.0)
 
-	if attack_pressed and (state == State.GROUND or state == State.AIR):
+	if state == State.GROUND and parry_pressed:
+		_try_parry()
+	elif state == State.GROUND and psalm_pressed:
+		_try_psalm()
+	elif attack_pressed and (state == State.GROUND or state == State.AIR):
 		_try_attack(down)
 		# Cet appui a lancé l'attaque : il ne compte pas pour le coup suivant.
 		attack_pressed = false
@@ -222,7 +256,9 @@ func _physics_process(delta: float) -> void:
 			_update_move(delta, dodge_pressed, down_pressed)
 			_update_air_attack(delta)
 		State.ATTACK:
-			_update_attack(delta, attack_pressed, dodge_pressed)
+			_update_attack(delta, attack_pressed, dodge_pressed, parry_pressed)
+		State.PARRY:
+			_update_parry(delta, attack_pressed)
 		State.HURT:
 			_update_hurt(delta)
 		State.DEAD:
@@ -304,6 +340,9 @@ func move_speed() -> float:
 func is_invulnerable() -> bool:
 	if state == State.DEAD or _invuln_t > 0.0:
 		return true
+	# Exécution et Psaume : le héros ne peut pas être interrompu.
+	if _attack != null and (_attack_kind == ATTACK_EXECUTION or _attack_kind == ATTACK_PSALM):
+		return true
 	return state == State.ROLL and _roll_t >= stats.roll_iframes_start and _roll_t <= stats.roll_iframes_end
 
 
@@ -314,6 +353,24 @@ func is_dead() -> bool:
 ## Type de l'attaque en cours (voir `attacked`), -1 sans attaque.
 func attack_kind() -> int:
 	return _attack_kind if _attack != null else -1
+
+
+## Vrai pendant la fenêtre de parade (un coup parable reçu de face est paré).
+func is_parrying() -> bool:
+	return state == State.PARRY and (_parry_t <= stats.parry_window or _parry_success)
+
+
+## Vrai pendant le délai où une attaque lance le contre.
+func can_counter() -> bool:
+	return _parry_success and state == State.PARRY or _counter_t > 0.0
+
+
+## Ajoute (ou retire) de l'Extase, dans les limites de la jauge.
+func add_extase(amount: float) -> void:
+	var before := extase
+	extase = clampf(extase + amount, 0.0, stats.max_extase)
+	if extase != before:
+		extase_changed.emit(extase, stats.max_extase)
 
 
 ## Vrai pendant la phase de coup (zone active) de l'attaque en cours.
@@ -336,6 +393,8 @@ func teleport(at: Vector3, face: float = 1.0) -> void:
 	_set_low(false)
 	_jumping = false
 	_end_attack()
+	_parry_success = false
+	_counter_t = 0.0
 	reset_physics_interpolation()
 
 
@@ -790,20 +849,35 @@ func _update_climb(delta: float) -> void:
 
 # --- Combat ----------------------------------------------------------------
 
+## Sort le Croc s'il est sur le côté ; faux (refus sonore) si un mur trop
+## proche l'en empêche.
+func _draw_for_action() -> bool:
+	if armed:
+		return true
+	if not can_draw_weapon():
+		weapon_blocked.emit()
+		Sfx.play_at(&"denied", global_position, -12.0)
+		return false
+	armed = true
+	weapon_toggled.emit(true)
+	return true
+
+
 ## Attaque demandée (au sol : enchaînement ; en l'air : attaque en l'air, ou
 ## vers le bas avec `down`). Le Croc sort tout seul s'il était sur le côté.
 func _try_attack(down: bool) -> void:
 	if state == State.AIR and (_attack != null or _air_attack_used):
 		return
-	if not armed:
-		if not can_draw_weapon():
-			weapon_blocked.emit()
-			Sfx.play_at(&"denied", global_position, -12.0)
-			return
-		armed = true
-		weapon_toggled.emit(true)
+	if not _draw_for_action():
+		return
 	if state == State.GROUND:
-		_start_ground_attack(_combo_next if _combo_timer > 0.0 else 0)
+		var victim := find_execution_target()
+		if victim != null:
+			_start_execution(victim)
+		elif _counter_t > 0.0:
+			_start_counter()
+		else:
+			_start_ground_attack(_combo_next if _combo_timer > 0.0 else 0)
 	else:
 		_air_attack_used = true
 		_begin_attack(stats.down_attack if down else stats.air_attack, ATTACK_DOWN if down else ATTACK_AIR)
@@ -839,7 +913,7 @@ func _end_attack() -> void:
 ## Enchaînement au sol : élan pendant la préparation et le coup, zone active,
 ## appui mémorisé pour le coup suivant (donné à la fin du coup), roulade
 ## possible pendant le retour.
-func _update_attack(delta: float, attack_pressed: bool, dodge_pressed: bool) -> void:
+func _update_attack(delta: float, attack_pressed: bool, dodge_pressed: bool, parry_pressed: bool) -> void:
 	_attack_t += delta
 	if attack_pressed:
 		_attack_queued = true
@@ -860,6 +934,12 @@ func _update_attack(delta: float, attack_pressed: bool, dodge_pressed: bool) -> 
 			_end_attack()
 			state = State.GROUND
 			_start_roll(controls.move.x if absf(controls.move.x) > DEADZONE else 0.0)
+			return
+		# La parade annule aussi le retour.
+		if parry_pressed:
+			_end_attack()
+			state = State.GROUND
+			_try_parry()
 			return
 		# Coup suivant dès la fin du coup (une partie du retour est sautée).
 		if _attack_queued and not last and _attack_t >= strike_end + _attack.recovery * 0.25:
@@ -892,7 +972,14 @@ func _strike() -> void:
 		return
 	if not _swing_played:
 		_swing_played = true
-		Sfx.play_at(&"swing_heavy" if _attack.heavy else &"swing", global_position + Vector3.UP, -6.0)
+		if _attack_kind == ATTACK_PSALM:
+			Sfx.play_at(&"psalm", global_position + Vector3.UP * 1.5, 0.0, 0.0)
+			_spawn_psalm_wave()
+		else:
+			Sfx.play_at(&"swing_heavy" if _attack.heavy else &"swing", global_position + Vector3.UP, -6.0)
+	if _attack_kind == ATTACK_EXECUTION:
+		_strike_execution()
+		return
 	var a := _attack
 	var near := minf(a.reach_min, a.reach_max)
 	var center := global_position + Vector3(facing * (a.reach_min + a.reach_max) * 0.5, (a.low + a.high) * 0.5, 0.0)
@@ -903,13 +990,16 @@ func _strike() -> void:
 			continue
 		_attack_hits.append(target)
 		var dir := facing
-		if _attack_kind == ATTACK_DOWN:
+		if _attack_kind == ATTACK_DOWN or _attack_kind == ATTACK_PSALM:
 			dir = signf(target.global_position.x - global_position.x)
 		var hit := Hit.make(a.damage, dir, a.knockback, self, a.heavy)
+		hit.counter = _attack_kind == ATTACK_COUNTER
 		if target.call(&"take_hit", hit):
 			landed = true
 			hit_target.emit(target)
 			EventBus.hit_landed.emit(target, hit)
+			if _attack_kind != ATTACK_PSALM:
+				add_extase(stats.extase_per_hit)
 	if landed and _attack_kind == ATTACK_DOWN:
 		# Rebond sur la cible ; une nouvelle attaque en l'air est permise.
 		velocity.y = stats.pogo_speed
@@ -936,6 +1026,10 @@ func _attack_phase() -> float:
 func take_hit(hit: Hit) -> bool:
 	if is_invulnerable():
 		return false
+	if is_parrying() and hit.parryable and _faces(hit.source):
+		hit.parried = true
+		_on_parry(hit)
+		return false
 	health.take_damage(hit.damage)
 	_invuln_t = stats.hurt_invulnerability
 	_end_attack()
@@ -952,7 +1046,7 @@ func take_hit(hit: Hit) -> bool:
 	state = State.HURT
 	_hurt_t = 0.0
 	_jumping = false
-	velocity = Vector3(hit.direction * stats.hurt_knockback, stats.hurt_lift, 0.0)
+	velocity = Vector3(hit.direction * maxf(stats.hurt_knockback, hit.knockback), stats.hurt_lift, 0.0)
 	return true
 
 
@@ -985,6 +1079,148 @@ func _update_dead(delta: float) -> void:
 	velocity.y = maxf(velocity.y - stats.fall_gravity * delta, -stats.max_fall_speed)
 	_update_platform_mask()
 	move_and_slide()
+
+
+# --- Parade, contre, exécution, Psaume ---------------------------------------
+
+## Lève la parade (au sol, ou pour annuler le retour d'une attaque). Le Croc
+## sort tout seul.
+func _try_parry() -> void:
+	if not _draw_for_action():
+		return
+	_end_attack()
+	state = State.PARRY
+	_parry_t = 0.0
+	_parry_success = false
+	_parry_end = stats.parry_time
+	_counter_t = 0.0
+	_jumping = false
+	parry_started.emit()
+	Sfx.play_at(&"parry_raise", global_position + Vector3.UP, -10.0)
+
+
+## Parade réussie : pas de dégâts, Extase gagnée, contre possible pendant
+## `counter_window`.
+func _on_parry(hit: Hit) -> void:
+	if not _parry_success:
+		_parry_end = _parry_t + stats.parry_riposte
+	_parry_success = true
+	_counter_t = stats.counter_window
+	velocity.x = -facing * 1.5
+	add_extase(stats.extase_per_parry)
+	parried.emit(hit)
+	EventBus.parry_landed.emit(self, hit.source)
+	Sfx.play_at(&"parry", global_position + Vector3(facing * 0.5, 1.3, 0.0), 0.0)
+
+
+## Vrai si `source` est devant le héros (on ne pare pas un coup dans le dos).
+func _faces(source: Node3D) -> bool:
+	if source == null:
+		return true
+	var dx := source.global_position.x - global_position.x
+	return absf(dx) < 0.2 or signf(dx) == facing
+
+
+func _update_parry(delta: float, attack_pressed: bool) -> void:
+	_parry_t += delta
+	velocity.x = move_toward(velocity.x, 0.0, stats.ground_decel * delta)
+	velocity.y = maxf(velocity.y - stats.fall_gravity * delta, -stats.max_fall_speed)
+	_update_platform_mask()
+	move_and_slide()
+	if _parry_success and attack_pressed:
+		_start_counter()
+		return
+	if _parry_t >= _parry_end:
+		state = State.GROUND if is_on_floor() else State.AIR
+
+
+## Avancement de la parade pour le modèle (comme `_attack_phase`) : garde
+## levée, tenue pendant la fenêtre, puis retour.
+func _parry_phase() -> float:
+	var raise := minf(0.06, stats.parry_window)
+	if _parry_t < raise:
+		return _parry_t / raise
+	var hold := maxf(stats.parry_window, _parry_end - stats.parry_riposte) if _parry_success else stats.parry_window
+	if _parry_t < hold:
+		return 1.0 + (_parry_t - raise) / maxf(hold - raise, 0.001)
+	return minf(2.0 + (_parry_t - hold) / maxf(_parry_end - hold, 0.001), 3.0)
+
+
+## Contre : coup lourd et vif ; un ennemi qu'il ne tue pas est étourdi.
+func _start_counter() -> void:
+	_counter_t = 0.0
+	_parry_success = false
+	state = State.ATTACK
+	_jumping = false
+	_combo_timer = 0.0
+	_begin_attack(stats.counter_attack, ATTACK_COUNTER)
+
+
+## Ennemi étourdi à portée devant le héros (exécution possible), sinon null.
+func find_execution_target() -> Enemy:
+	var reach := stats.execution_reach
+	var center := global_position + Vector3(facing * reach * 0.5, 1.0, 0.0)
+	for body in Hit.query_targets(get_world_3d().direct_space_state, center, Vector3(reach * 0.5 + 0.3, 1.0, 0.6), MASK_ENEMIES, [get_rid()]):
+		var enemy := body as Enemy
+		if enemy != null and enemy.can_be_executed():
+			return enemy
+	return null
+
+
+func _start_execution(victim: Enemy) -> void:
+	_execution_target = victim
+	victim.begin_execution(self)
+	var dx := victim.global_position.x - global_position.x
+	if absf(dx) > 0.05:
+		facing = signf(dx)
+	state = State.ATTACK
+	_jumping = false
+	_combo_timer = 0.0
+	_counter_t = 0.0
+	_begin_attack(stats.execution_attack, ATTACK_EXECUTION)
+
+
+## Coup de l'exécution : tue l'ennemi étourdi, beaucoup d'Extase.
+func _strike_execution() -> void:
+	var victim := _execution_target
+	if victim == null or _attack_hits.has(victim):
+		return
+	_attack_hits.append(victim)
+	_execution_target = null
+	if not is_instance_valid(victim):
+		return
+	var hit := Hit.make(0.0, facing, 1.0, self, true)
+	hit.execution = true
+	if victim.take_hit(hit):
+		add_extase(stats.extase_per_execution)
+		executed.emit(victim)
+		hit_target.emit(victim)
+		EventBus.hit_landed.emit(victim, hit)
+		Sfx.play_at(&"execution", victim.global_position + Vector3.UP, 0.0)
+
+
+## Psaume du Glas : coûte `psalm_cost` d'Extase ; onde qui frappe tout
+## autour du héros.
+func _try_psalm() -> void:
+	if extase < stats.psalm_cost:
+		Sfx.play_at(&"denied", global_position, -12.0)
+		return
+	if not _draw_for_action():
+		return
+	add_extase(-stats.psalm_cost)
+	state = State.ATTACK
+	_jumping = false
+	_combo_timer = 0.0
+	_counter_t = 0.0
+	_begin_attack(stats.psalm, ATTACK_PSALM)
+	psalm_cast.emit()
+
+
+func _spawn_psalm_wave() -> void:
+	var wave := PsalmWave.new()
+	wave.radius = stats.psalm.reach_max
+	get_parent().add_child(wave)
+	wave.global_position = global_position + Vector3.UP * 0.1
 
 
 # --- Roulade ---------------------------------------------------------------
@@ -1099,8 +1335,8 @@ func _update_model(delta: float) -> void:
 	_model.drive = clampf(_accel_x * forward_x / stats.ground_accel, -1.0, 1.0) if state == State.GROUND else 0.0
 	_model.move_ratio = clampf(absf(velocity.x) / stats.run_speed, 0.0, 1.0) if state == State.GROUND else 0.0
 	_model.armed = armed
-	_model.attack_kind = attack_kind()
-	_model.attack_phase = _attack_phase()
+	_model.attack_kind = ATTACK_PARRY if state == State.PARRY else attack_kind()
+	_model.attack_phase = _parry_phase() if state == State.PARRY else _attack_phase()
 	_model.hurt_progress = _hurt_t / stats.hurt_time if state == State.HURT else -1.0
 	_model.dead_progress = _dead_t if state == State.DEAD else -1.0
 	# Clignote pendant l'invulnérabilité qui suit un coup.

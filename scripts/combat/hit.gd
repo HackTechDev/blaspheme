@@ -2,6 +2,10 @@ class_name Hit
 extends RefCounted
 ## Un coup porté : dégâts, sens et force du recul, auteur. Reçu par
 ## `take_hit(hit) -> bool` (héros, ennemis), qui renvoie vrai s'il a porté.
+##
+## Le héros pare les coups `parryable` reçus de face pendant sa fenêtre de
+## parade : il marque alors le coup `parried` et renvoie faux, et l'ennemi
+## qui l'a porté est déséquilibré.
 
 var damage: float = 0.0
 ## Sens du recul selon X (+1 vers la droite, -1 vers la gauche).
@@ -10,6 +14,14 @@ var direction: float = 1.0
 var knockback: float = 0.0
 ## Coup lourd : interrompt la cible même pendant une attaque.
 var heavy: bool = false
+## Faux : imparable (annonce rouge).
+var parryable: bool = true
+## Écrit par la cible : le coup a été paré.
+var parried: bool = false
+## Contre (après une parade) : étourdit la cible s'il ne la tue pas.
+var counter: bool = false
+## Exécution d'un ennemi étourdi : le tue quels que soient ses points de vie.
+var execution: bool = false
 var source: Node3D
 
 

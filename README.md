@@ -11,6 +11,8 @@ godot --headless --path . --quit-after 120       # vérification sans affichage
 godot --path . tools/screenshots.tscn -- /tmp/captures   # captures d'écran de la salle d'essai
 godot --path . tools/screenshots.tscn -- /tmp/captures pixel   # comparaison rendu normal / pixel-art
 godot --path . tools/screenshots.tscn -- /tmp/captures combat  # attaques, Pénitent, mort du héros
+godot --path . tools/screenshots.tscn -- /tmp/captures m3      # parade, contre, exécution, Psaume, Desservant, Hiérophante
+godot --headless --path . --script res://tools/make_enemy_data.gd   # réécrit data/enemies/*.tres
 ```
 
 (`godot` = exécutable Godot 4.7.x, par défaut `~/JEUX/GODOT/Godot_v4.7.2-stable_linux.x86_64`.)
@@ -22,6 +24,9 @@ godot --path . tools/screenshots.tscn -- /tmp/captures combat  # attaques, Péni
 | Marcher | Q / D, ← / → | Stick gauche, croix |
 | Basculer marche / course | C | Clic stick gauche |
 | Attaquer au Croc (enchaînement de 3 coups ; en l'air : attaque en l'air, avec bas : vers le bas) ; le Croc sort tout seul | J | X |
+| Parer (fenêtre de 0,2 s ; attaques à l'annonce orangée seulement, de face) ; le Croc sort tout seul | I | RB |
+| Contre (attaquer juste après une parade réussie) ; exécution (attaquer devant un ennemi à genoux) | J | X |
+| Psaume du Glas : onde autour du héros (coûte la moitié de l'Extase) | O | LB |
 | Croc en main / porté sur le côté (sur le côté pour enjamber et escalader ; en main, le héros s'arrête à 1,1 m d'un mur ; pas de sortie plus près) | A | Y |
 | Sauter (petit bond, tenir = un peu plus haut) | Espace, K | A |
 | Roulade (esquive) | Maj gauche, L | B |
@@ -33,7 +38,13 @@ godot --path . tools/screenshots.tscn -- /tmp/captures combat  # attaques, Péni
 | Traverser une plateforme vers le bas | S + Espace | Bas + A |
 | Quitter (avec confirmation) | Échap, bouton « Quitter » | Select |
 
-Combat : la barre de vie est en haut à gauche ; deux Pénitents enchaînés gardent la chapelle (nef et crypte). Esquiver leur coup balayé d'une roulade quand leur boule de fer s'illumine, frapper pendant qu'ils se relèvent. À la mort, le héros réapparaît au départ et les Pénitents reviennent.
+Combat : la barre de vie est en haut à gauche, la jauge d'Extase dessous (elle se remplit en frappant, en parant et en exécutant ; le trait marque le coût du Psaume). Les ennemis annoncent leurs attaques : éclat **orangé**, on peut parer ; éclat **rouge**, il faut esquiver (roulade, ou sortir de la zone). Une parade déséquilibre l'ennemi ; un contre l'étourdit (à genoux, losanges pâles au-dessus de la tête) ; on peut alors l'exécuter.
+
+- Pénitent enchaîné (nef, crypte) : lent, balayage au fléau (orangé), il encaisse les coups légers pendant son attaque.
+- Desservant (crypte) : rapide et fragile ; taillade au scalpel de près (orangé), ruée crochet en avant de plus loin (rouge).
+- Hiérophante (chœur) : garde ses distances ; un signe rouge s'allume au sol sous le héros, puis des chaînes en jaillissent (rouge) ; de près, revers de la main (orangé).
+
+À la mort, le héros réapparaît au départ et les ennemis reviennent (l'Extase est gardée).
 
 Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; la salle démarre en rendu pixel 540 et en lumière maximale ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale) ; le bouton « Recommencer » recharge la salle (héros, ennemis et réglages remis à zéro) ; le bouton « Rendu » essaie un rendu pixel-art (normal, puis pixel 540, 360, 270, 180, 135 et 90 : hauteur de l'image en pixels, plus elle est petite plus les pixels sont gros).
 
@@ -50,7 +61,7 @@ Les touches sont définies par position physique : sur un clavier QWERTY, ZQSD d
 ```
 
 - `tests/unit/` : réglages, modèle du héros (IK, images clés).
-- `tests/gameplay/` : déplacements et combat joués dans des salles construites pour chaque test (`RoomTest`), dont un combat complet contre un Pénitent (`test_full_fight.gd`).
+- `tests/gameplay/` : déplacements et combat joués dans des salles construites pour chaque test (`RoomTest`), dont un combat complet contre un Pénitent (`test_full_fight.gd`), la parade (`test_parry.gd`) et chaque ennemi.
 - `tests/levels/` : chargement de la salle d'essai, caméra, interfaces, rendu pixel-art.
 
 ## Export Web

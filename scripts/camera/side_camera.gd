@@ -36,6 +36,7 @@ func _ready() -> void:
 	camera.fov = fov
 	_target = get_node_or_null(target_path) as Node3D
 	EventBus.hit_landed.connect(_on_hit_landed)
+	EventBus.parry_landed.connect(_on_parry_landed)
 	snap()
 
 
@@ -49,6 +50,10 @@ func _on_hit_landed(target: Node3D, hit: Hit) -> void:
 		shake(0.12)
 	else:
 		shake(0.07 if hit.heavy else 0.035)
+
+
+func _on_parry_landed(_player: Node3D, _enemy: Node3D) -> void:
+	shake(0.06)
 
 
 ## Place la caméra sur sa cible sans transition.

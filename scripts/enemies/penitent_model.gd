@@ -1,5 +1,5 @@
 class_name PenitentModel
-extends Node3D
+extends EnemyModel
 ## Modèle 3D procédural du Pénitent enchaîné.
 ##
 ## Silhouette voûtée en robe de toile, tête couverte d'un sac cousu serré
@@ -27,22 +27,6 @@ const BALL_DAMPING := 0.75
 @export var iron_color := Color(0.3, 0.3, 0.32)
 @export var rope_color := Color(0.42, 0.35, 0.22)
 @export var blood_color := Color(0.26, 0.04, 0.03)
-## Lueur d'annonce de l'attaque (boule de fer).
-@export var telegraph_color := Color(1.0, 0.55, 0.18)
-
-## Cadence des poses (0 = chaque image), comme `CaptiveModel.animation_fps`.
-var animation_fps: float = 0.0
-## Vitesse de marche, de 0 à 1.
-var move_ratio: float = 0.0
-## A repéré le héros : tête relevée.
-var alert: bool = false
-## Attaque : 0 à 1 préparation, 1 à 2 coup, 2 à 3 retour ; négatif sinon.
-var attack_phase: float = -1.0
-## Éclat de l'annonce (0 à 1).
-var telegraph: float = 0.0
-## Recul après un coup (0 à 1), mort (secondes) ; négatifs hors de ces états.
-var hurt_progress: float = -1.0
-var dead_progress: float = -1.0
 
 var _body: Node3D
 var _hips: Node3D
@@ -59,9 +43,6 @@ var _ball_pos := Vector3(0.3, BALL_RADIUS, -0.5)
 var _ball_vel := Vector3.ZERO
 var _ball_target := Vector3(0.3, BALL_RADIUS, -0.5)
 var _phase := 0.0
-var _time := 0.0
-var _flash := 0.0
-var _held := 0.0
 
 var _m_cloth: StandardMaterial3D
 var _m_skin: StandardMaterial3D
@@ -69,11 +50,9 @@ var _m_iron: StandardMaterial3D
 var _m_rope: StandardMaterial3D
 var _m_blood: StandardMaterial3D
 var _m_ball: StandardMaterial3D
-var _flash_materials: Array[StandardMaterial3D] = []
 
 
-func _ready() -> void:
-	add_to_group(&"pixel_animated")
+func _build() -> void:
 	_m_cloth = _mat(cloth_color, 0.95)
 	_m_skin = _mat(skin_color, 0.8)
 	_m_iron = _mat(iron_color, 0.5, 0.8)
@@ -82,14 +61,9 @@ func _ready() -> void:
 	# Fer mat (pas de reflet en dégradé, illisible en pixel-art).
 	_m_ball = _mat(iron_color, 0.85, 0.3)
 	_m_ball.emission_enabled = true
-	_m_ball.emission = telegraph_color
+	_m_ball.emission = PARRYABLE_COLOR
 	_m_ball.emission_energy_multiplier = 0.0
 	_flash_materials = [_m_cloth, _m_skin, _m_rope]
-	for m in _flash_materials:
-		m.emission_enabled = true
-		m.emission = Color.WHITE
-		m.emission_energy_multiplier = 0.0
-
 	_body = _pivot(self, Vector3.ZERO, "Body")
 	_hips = _pivot(_body, Vector3(0.0, HIP_HEIGHT, 0.0), "Hips")
 	_build_legs()
@@ -97,48 +71,31 @@ func _ready() -> void:
 	_build_head()
 	_build_arms()
 	_build_flail()
-	reset_pose()
+	stun_mark_height = 1.35
 
 
-## Pose de repos immédiate (réapparition).
-func reset_pose() -> void:
-	attack_phase = -1.0
-	telegraph = 0.0
-	hurt_progress = -1.0
-	dead_progress = -1.0
-	_flash = 0.0
+func _reset_pose() -> void:
 	_ball_pos = Vector3(0.3, BALL_RADIUS, -0.5)
 	_ball_vel = Vector3.ZERO
-	if _body != null:
-		_apply_pose(_rest_pose(), 1.0)
-		_place_flail(0.0)
+	_apply_pose(_rest_pose(), 1.0)
+	_place_flail(0.0)
 
 
-## Éclair blanc bref quand il est frappé.
-func flash() -> void:
-	_flash = 1.0
-
-
-func _process(frame_delta: float) -> void:
-	var delta := frame_delta
-	if animation_fps > 0.0:
-		_held += frame_delta
-		if _held < 1.0 / animation_fps:
-			return
-		delta = _held
-		_held = 0.0
-	_time += delta
-	_flash = maxf(_flash - delta * 7.0, 0.0)
-	for m in _flash_materials:
-		m.emission_energy_multiplier = 1.6 * _flash
+func _animate(delta: float) -> void:
 	# Éclat sous le seuil du halo (glow) : la boule et ses pointes restent
-	# lisibles ; la lumière orangée autour porte l'annonce.
+	# lisibles ; la lumière autour porte l'annonce.
+	_m_ball.emission = telegraph_color
 	_m_ball.emission_energy_multiplier = 0.9 * telegraph
+	_ball_light.light_color = telegraph_color
 	_ball_light.light_energy = 3.0 * telegraph
 	_ball_light.visible = telegraph > 0.01
 	var pose := _rest_pose()
 	if dead_progress >= 0.0:
 		_pose_dead(pose, dead_progress)
+	elif stagger_progress >= 0.0:
+		_pose_stagger(pose, stagger_progress)
+	elif stun_time >= 0.0:
+		_pose_stunned(pose, stun_time)
 	elif hurt_progress >= 0.0:
 		_pose_hurt(pose, hurt_progress)
 	elif attack_phase >= 0.0:
@@ -224,6 +181,36 @@ func _pose_hurt(p: Pose, t: float) -> void:
 	p.shoulder_l = Vector2(-0.4 * k, -0.4)
 	p.shoulder_r = Vector2(-0.3 * k, 0.4)
 	p.rate = 20.0
+
+
+## Paré : rejeté en arrière, bras du fléau projeté derrière lui, la boule
+## retombe.
+func _pose_stagger(p: Pose, t: float) -> void:
+	var k := 1.0 - smoothstep(0.5, 1.0, t)
+	p.lean = 0.5 - 0.75 * k
+	p.head = 0.45 - 0.8 * k
+	p.shoulder_r = Vector2(-1.2 * k, 0.5)
+	p.shoulder_l = Vector2(-0.5 * k, -0.5)
+	p.thigh = Vector2(-0.1, 0.35) * k
+	p.knee = Vector2(-0.2, -0.5) * k
+	p.ball = Vector3(0.5, BALL_RADIUS, 0.6)
+	p.rate = 16.0
+
+
+## Étourdi : à genoux, bras ballants, il oscille.
+func _pose_stunned(p: Pose, t: float) -> void:
+	var kneel := smoothstep(0.0, 0.35, t)
+	p.hips_y = lerpf(HIP_HEIGHT, 0.45, kneel)
+	p.thigh = Vector2(1.5, 0.3) * kneel
+	p.knee = Vector2(-1.6, -1.8) * kneel
+	p.lean = 0.35 + 0.08 * sin(_time * 2.2)
+	p.head = 0.7
+	p.twist = 0.1 * sin(_time * 1.6)
+	p.shoulder_l = Vector2(0.15, -0.1)
+	p.shoulder_r = Vector2(0.15, 0.1)
+	p.elbow = Vector2(0.1, 0.1)
+	p.ball = Vector3(0.45, BALL_RADIUS, -0.5)
+	p.rate = 9.0
 
 
 ## Mort : tombe à genoux, puis s'affaisse face contre terre.
@@ -323,8 +310,8 @@ func _build_torso() -> void:
 	# Corde à la taille, chaînes en bandoulière.
 	var belt := _torus(_torso, 0.2, 0.235, Vector3(0.0, 0.04, 0.0), _m_rope)
 	belt.scale = Vector3(1.0, 1.0, 0.72)
-	_chain(_torso, Vector3(-0.22, 0.55, -0.16), Vector3(0.2, 0.06, -0.16), 9)
-	_chain(_torso, Vector3(0.22, 0.55, 0.16), Vector3(-0.2, 0.06, 0.16), 9)
+	_chain(_torso, Vector3(-0.22, 0.55, -0.16), Vector3(0.2, 0.06, -0.16), 9, _m_iron)
+	_chain(_torso, Vector3(0.22, 0.55, 0.16), Vector3(-0.2, 0.06, 0.16), 9, _m_iron)
 
 
 func _build_head() -> void:
@@ -342,7 +329,7 @@ func _build_head() -> void:
 	# Collier de fer et sa chaîne qui traîne dans le dos jusqu'au sol.
 	var collar := _torus(_torso, 0.12, 0.16, Vector3(0.0, 0.58, -0.02), _m_iron)
 	collar.rotation.x = 0.2
-	_chain(_torso, Vector3(0.0, 0.55, 0.15), Vector3(0.05, -0.75, 0.6), 12)
+	_chain(_torso, Vector3(0.0, 0.55, 0.15), Vector3(0.05, -0.75, 0.6), 12, _m_iron)
 
 
 func _build_arms() -> void:
@@ -387,85 +374,8 @@ func _build_flail() -> void:
 		var spike := _cylinder(_ball, 0.0, 0.035, 0.12, v * (BALL_RADIUS + 0.04), spike_mat)
 		spike.basis = Basis(_perpendicular(v), v, _perpendicular(v).cross(v))
 	_ball_light = OmniLight3D.new()
-	_ball_light.light_color = telegraph_color
+	_ball_light.light_color = PARRYABLE_COLOR
 	_ball_light.omni_range = 3.0
 	_ball_light.light_volumetric_fog_energy = 0.0
 	_ball_light.visible = false
 	_ball.add_child(_ball_light)
-
-
-static func _perpendicular(v: Vector3) -> Vector3:
-	return (Vector3.FORWARD if absf(v.dot(Vector3.UP)) > 0.9 else Vector3.UP).cross(v).normalized()
-
-
-## Chaîne immobile de maillons alternés entre deux points (repère de `parent`).
-func _chain(parent: Node3D, from: Vector3, to: Vector3, links: int) -> void:
-	var link := TorusMesh.new()
-	link.inner_radius = 0.016
-	link.outer_radius = 0.028
-	link.rings = 8
-	link.ring_segments = 5
-	var dir := (to - from).normalized()
-	for i in links:
-		var at := from.lerp(to, (float(i) + 0.5) / links)
-		var m := _mesh(parent, link, at, _m_iron)
-		var up := Vector3.FORWARD if absf(dir.dot(Vector3.UP)) > 0.99 else Vector3.UP
-		m.basis = (Basis.looking_at(dir, up) * Basis(Vector3.BACK, PI / 2.0 * (i % 2))).scaled_local(Vector3(1.0, 1.0, 1.3))
-
-
-func _mat(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = roughness
-	material.metallic = metallic
-	return material
-
-
-func _pivot(parent: Node3D, at: Vector3, node_name: String) -> Node3D:
-	var node := Node3D.new()
-	node.name = node_name
-	node.position = at
-	parent.add_child(node)
-	return node
-
-
-func _mesh(parent: Node3D, mesh: Mesh, at: Vector3, material: Material) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.position = at
-	instance.material_override = material
-	parent.add_child(instance)
-	return instance
-
-
-func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	return _mesh(parent, mesh, at, material)
-
-
-func _sphere(parent: Node3D, radius: float, at: Vector3, material: Material) -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = radius
-	mesh.height = radius * 2.0
-	mesh.radial_segments = 14
-	mesh.rings = 7
-	return _mesh(parent, mesh, at, material)
-
-
-func _cylinder(parent: Node3D, top: float, bottom: float, height: float, at: Vector3, material: Material) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = top
-	mesh.bottom_radius = bottom
-	mesh.height = height
-	mesh.radial_segments = 12
-	return _mesh(parent, mesh, at, material)
-
-
-func _torus(parent: Node3D, inner: float, outer: float, at: Vector3, material: Material) -> MeshInstance3D:
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = inner
-	mesh.outer_radius = outer
-	mesh.rings = 16
-	mesh.ring_segments = 6
-	return _mesh(parent, mesh, at, material)

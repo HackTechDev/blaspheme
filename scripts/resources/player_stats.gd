@@ -91,6 +91,32 @@ extends Resource
 ## Temps entre la mort et la réapparition (effondrement puis fondu).
 @export var death_time: float = 1.6
 
+@export_group("Parade")
+## Fenêtre de parade (depuis l'appui) ; parade manquée : le héros reste en
+## garde jusqu'à `parry_time` (moment de faiblesse).
+@export var parry_window: float = 0.2
+@export var parry_time: float = 0.45
+## Après une parade réussie : garde tenue encore ce temps, et une attaque
+## pendant `counter_window` lance le contre.
+@export var parry_riposte: float = 0.25
+@export var counter_window: float = 0.6
+## Contre : vif et lourd ; un ennemi qu'il ne tue pas est étourdi.
+@export var counter_attack: AttackData = AttackData.make(0.06, 0.12, 0.35, 30.0, 1.8, 3.0, 4.0, true)
+## Exécution d'un ennemi étourdi à cette distance devant le héros : Croc
+## levé (préparation), planté (coup), retour.
+@export var execution_reach: float = 1.7
+@export var execution_attack: AttackData = AttackData.make(0.7, 0.1, 0.55, 0.0, 1.7, 0.0, 0.0, true)
+
+@export_group("Extase")
+@export var max_extase: float = 100.0
+## Extase gagnée par coup qui porte, par parade réussie, par exécution.
+@export var extase_per_hit: float = 4.0
+@export var extase_per_parry: float = 15.0
+@export var extase_per_execution: float = 25.0
+## Psaume du Glas : coût, puis onde tout autour du héros (lourde, repousse).
+@export var psalm_cost: float = 50.0
+@export var psalm: AttackData = AttackData.make(0.5, 0.15, 0.5, 35.0, 3.5, 0.0, 6.0, true).with_zone(-3.5, 3.5, -0.3, 2.6)
+
 
 ## Vitesse verticale de départ pour atteindre `jump_height`.
 func jump_velocity() -> float:

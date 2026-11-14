@@ -1,7 +1,9 @@
 class_name TestChapel
 extends Room
-## Salle d'essai des déplacements et du combat (M0-M2) : une chapelle en
-## ruine, gardée par deux Pénitents enchaînés (nef et crypte).
+## Salle d'essai des déplacements et du combat (M0-M3) : une chapelle en
+## ruine, gardée par un Pénitent enchaîné dans la nef, un Desservant et un
+## second Pénitent dans la crypte, et un Hiérophante sur le chœur, qui fait
+## jaillir ses chaînes dans la crypte.
 ##
 ## De gauche à droite : plateforme traversante au-dessus du départ (saut +
 ## accroche), marche et sarcophage à enjamber (haut), grand mur à escalader
@@ -41,10 +43,17 @@ const CANDLE_LIGHT := Color(1.0, 0.55, 0.22)
 const MOON_LIGHT := Color(0.55, 0.65, 0.95)
 const ENVERS_LIGHT := Color(0.45, 0.75, 1.0)
 const PENITENT := preload("res://scenes/enemies/penitent.tscn")
+const DESSERVANT := preload("res://scenes/enemies/desservant.tscn")
+const HIEROPHANT := preload("res://scenes/enemies/hierophant.tscn")
 ## Éclairage au lancement (0 normal à 2 maximal, voir `Room.LIGHT_LEVEL_NAMES`).
 @export var start_light_level: int = 2
-## Pénitents : position (pieds) et sens du regard.
-const PENITENTS: Array[Vector3] = [Vector3(5.5, 0.0, 0.0), Vector3(41.0, -5.0, 0.0)]
+## Ennemis : scène et position (pieds) ; tous regardent vers le départ.
+var enemies_layout: Array = [
+	[PENITENT, Vector3(5.5, 0.0, 0.0)],
+	[DESSERVANT, Vector3(38.5, -5.0, 0.0)],
+	[PENITENT, Vector3(44.0, -5.0, 0.0)],
+	[HIEROPHANT, Vector3(55.0, 2.0, 0.0)],
+]
 
 var _reliquary: Node3D
 
@@ -66,8 +75,8 @@ func _ready() -> void:
 	_build_hanging_chains()
 	_build_reliquary_altar()
 	finish_chains()
-	for at in PENITENTS:
-		add_enemy(PENITENT, at, -1.0)
+	for entry: Array in enemies_layout:
+		add_enemy(entry[0] as PackedScene, entry[1] as Vector3, -1.0)
 	register_player(player)
 	set_light_level(start_light_level)
 	camera.bounds = bounds

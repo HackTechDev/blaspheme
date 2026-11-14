@@ -5,6 +5,8 @@ extends GutTest
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const PENITENT_SCENE := preload("res://scenes/enemies/penitent.tscn")
+const DESSERVANT_SCENE := preload("res://scenes/enemies/desservant.tscn")
+const HIEROPHANT_SCENE := preload("res://scenes/enemies/hierophant.tscn")
 
 var room: Room
 var player: Player
@@ -55,9 +57,21 @@ func add_penitent(at: Vector3, facing: float = -1.0) -> Penitent:
 	return enemy
 
 
+func add_desservant(at: Vector3, facing: float = -1.0) -> Desservant:
+	var enemy := room.add_enemy(DESSERVANT_SCENE, at, facing) as Desservant
+	await frames(1)
+	return enemy
+
+
+func add_hierophant(at: Vector3, facing: float = -1.0) -> Hierophant:
+	var enemy := room.add_enemy(HIEROPHANT_SCENE, at, facing) as Hierophant
+	await frames(1)
+	return enemy
+
+
 ## Rend un ennemi passif (il ne voit plus le héros) : tests des attaques du
 ## héros sans riposte.
-func make_passive(enemy: Penitent) -> Penitent:
+func make_passive(enemy: Enemy) -> Enemy:
 	enemy.stats = enemy.stats.duplicate() as EnemyStats
 	enemy.stats.sight_range = 0.0
 	return enemy
@@ -95,6 +109,19 @@ func press_jump(held: int = 1) -> void:
 	player.controls.jump = true
 	await frames(held)
 	player.controls.jump = false
+
+
+## Appuie sur parade pendant une image, puis relâche.
+func press_parry() -> void:
+	player.controls.parry = true
+	await frames(1)
+	player.controls.parry = false
+
+
+func press_psalm() -> void:
+	player.controls.psalm = true
+	await frames(1)
+	player.controls.psalm = false
 
 
 func press_dodge() -> void:

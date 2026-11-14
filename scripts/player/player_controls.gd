@@ -16,6 +16,10 @@ var run_toggle := false
 var weapon_toggle := false
 ## Attaque au Croc (J, X à la manette) ; avec bas en l'air : attaque vers le bas.
 var attack := false
+## Parade (I, RB à la manette) ; réussie, une attaque lance le contre.
+var parry := false
+## Psaume (O, LB à la manette) : dépense de l'Extase.
+var psalm := false
 ## Vrai quand les champs sont écrits par un script (tests) : `Input` est ignoré.
 var scripted := false
 
@@ -29,6 +33,8 @@ func read_input() -> void:
 	run_toggle = Input.is_action_pressed(&"toggle_run")
 	weapon_toggle = Input.is_action_pressed(&"toggle_weapon")
 	attack = Input.is_action_pressed(&"attack")
+	parry = Input.is_action_pressed(&"parry")
+	psalm = Input.is_action_pressed(&"psalm")
 
 
 func release_all() -> void:
@@ -38,3 +44,5 @@ func release_all() -> void:
 	run_toggle = false
 	weapon_toggle = false
 	attack = false
+	parry = false
+	psalm = false

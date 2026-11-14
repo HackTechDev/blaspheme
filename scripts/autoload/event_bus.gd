@@ -9,6 +9,8 @@ signal player_died(player: Node3D)
 signal player_respawned(player: Node3D)
 ## Un coup a porté (`target` touché par `hit`) : effets, caméra.
 signal hit_landed(target: Node3D, hit: Hit)
+## Le héros a paré un coup de `enemy`.
+signal parry_landed(player: Node3D, enemy: Node3D)
 ## Un ennemi est mort.
 signal enemy_killed(enemy: Node3D)
 @warning_ignore_restore("unused_signal")

@@ -192,6 +192,55 @@ func _build_library() -> void:
 		_tone([95.0, 40.0], 0.8, 0.6, 0.02, 0.35),
 		_tone([2200.0, 2000.0], 0.4, 0.07, 0.1, 0.12),
 	]))
+	# Parade (lame levée, puis fer contre fer), contre et exécution, Psaume
+	# du Glas (cloche grave).
+	_streams[&"parry_raise"] = _wav(_sweep_noise(0.1, 0.4, 0.8, 0.3))
+	_streams[&"parry"] = _wav(_mix([
+		_noise(0.08, 0.001, 0.02, 0.9, 0.7),
+		_tone([2400.0, 2380.0], 0.5, 0.3, 0.001, 0.2),
+		_tone([3650.0, 3600.0], 0.4, 0.18, 0.001, 0.12),
+		_tone([1210.0, 1200.0], 0.45, 0.2, 0.001, 0.2),
+	]))
+	_streams[&"stun"] = _wav(_mix([
+		_tone([520.0, 500.0], 0.6, 0.15, 0.01, 0.3),
+		_tone([780.0, 760.0], 0.6, 0.1, 0.01, 0.3),
+		_noise(0.2, 0.01, 0.08, 0.2, 0.4),
+	]))
+	_streams[&"execution"] = _wav(_mix([
+		_noise(0.35, 0.001, 0.12, 0.3, 1.0),
+		_tone([110.0, 45.0], 0.5, 0.8, 0.001, 0.2),
+		_tone([1800.0, 1600.0], 0.3, 0.1, 0.001, 0.1),
+	]))
+	_streams[&"psalm"] = _wav(_mix([
+		_tone([196.0, 195.0], 2.2, 0.5, 0.003, 1.0),
+		_tone([392.0, 391.0], 1.8, 0.25, 0.003, 0.7),
+		_tone([466.0, 465.0], 1.4, 0.15, 0.003, 0.5),
+		_tone([588.0, 587.0], 1.1, 0.12, 0.003, 0.4),
+		_noise(0.3, 0.001, 0.1, 0.5, 0.4),
+	]))
+	# Annonce d'une attaque imparable : tintement plus grave, dissonant.
+	_streams[&"telegraph_red"] = _wav(_mix([
+		_tone([440.0, 430.0], 0.55, 0.35, 0.002, 0.22),
+		_tone([466.0, 455.0], 0.5, 0.25, 0.002, 0.2),
+		_tone([110.0, 100.0], 0.5, 0.3, 0.01, 0.2),
+	]))
+	# Desservant : cri aigu ; Hiérophante : psalmodie grave ; chaînes qui
+	# jaillissent du sol.
+	_streams[&"screech"] = _wav(_mix([
+		_tone([900.0, 1400.0], 0.35, 0.25, 0.02, 0.12),
+		_noise(0.35, 0.03, 0.15, 0.6, 0.35),
+	]))
+	_streams[&"chant"] = _wav(_mix([
+		_tone([98.0, 98.0], 0.9, 0.35, 0.15, 0.35),
+		_tone([147.0, 146.0], 0.9, 0.2, 0.15, 0.35),
+		_noise(0.9, 0.2, 0.3, 0.05, 0.25),
+	]))
+	_streams[&"chain_burst"] = _wav(_mix([
+		_noise(0.4, 0.001, 0.15, 0.25, 0.9),
+		_tone([2100.0, 2400.0], 0.3, 0.1, 0.005, 0.1),
+		_tone([2900.0, 3100.0], 0.25, 0.08, 0.005, 0.08),
+		_tone([90.0, 50.0], 0.35, 0.5, 0.001, 0.15),
+	]))
 	# Interface.
 	_streams[&"select"] = _wav(_tone([1000.0, 1000.0], 0.05, 0.3, 0.003, 0.02))
 	_streams[&"denied"] = _wav(_tone([300.0, 220.0], 0.15, 0.35, 0.005, 0.05))

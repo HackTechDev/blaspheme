@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="EnemyStats" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/enemy_attack.gd" id="1_0vj3g"]
+[ext_resource type="Script" path="res://scripts/resources/enemy_stats.gd" id="2_cpmmq"]
+
+[sub_resource type="Resource" id="Resource_rngyu"]
+script = ExtResource("1_0vj3g")
+range_max = 1.6
+windup = 0.5
+telegraph_time = 0.25
+active = 0.15
+recovery = 0.6
+cooldown = 0.8
+damage = 10.0
+knockback = 7.0
+lunge = 0.5
+reach_max = 1.5
+low = 0.4
+high = 1.9
+
+[sub_resource type="Resource" id="Resource_g8h7j"]
+script = ExtResource("1_0vj3g")
+range_min = 1.8
+range_max = 9.0
+windup = 1.1
+telegraph_time = 0.55
+active = 0.35
+recovery = 1.0
+cooldown = 1.6
+damage = 18.0
+lunge = 0.0
+reach_min = -0.6
+reach_max = 0.6
+high = 2.4
+parryable = false
+at_target = true
+
+[resource]
+script = ExtResource("2_cpmmq")
+max_health = 45.0
+hurt_time = 0.4
+knockback_scale = 0.8
+hyper_armor = false
+walk_speed = 0.6
+chase_speed = 0.9
+accel = 6.0
+patrol_range = 1.5
+patrol_pause = 1.6
+keep_distance = 4.0
+sight_range = 10.0
+sight_behind = 2.0
+sight_height = 7.5
+alert_time = 0.5
+lose_time = 3.0
+attacks = Array[ExtResource("1_0vj3g")]([SubResource("Resource_rngyu"), SubResource("Resource_g8h7j")])

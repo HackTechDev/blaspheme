@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## M3 – Parade et ennemis (2026-11-14)
+
+- Parade (I, RB à la manette) : fenêtre de 0,2 s, de face, contre les attaques à l'annonce orangée ; le Croc sort tout seul ; elle annule aussi le retour d'une attaque. Parade manquée : le héros reste en garde jusqu'à 0,45 s.
+- Parade réussie : pas de dégâts, l'ennemi est déséquilibré (1 s), et une attaque dans les 0,6 s lance le **contre** (estoc lourd de 30). Un ennemi contré qui survit est **étourdi** (à genoux, marque de losanges pâles) ; attaquer devant lui l'**exécute** (Croc levé puis planté, héros intouchable, ennemi tué).
+- Attaques imparables, annoncées en rouge (tintement dissonant) : la parade ne sert à rien, il faut les esquiver.
+- **Extase** : jauge (100) remplie en frappant (4), en parant (15), en exécutant (25), affichée sous la vie. **Psaume du Glas** (O, LB) : coûte 50, onde de lumière tout autour du héros (35 de dégâts, lourde, repousse), héros intouchable pendant la prière.
+- Nouveaux ennemis : le **Desservant** (tablier de cuir, scalpel et crochet ; rapide, taillade parable, ruée imparable) et le **Hiérophante** (soutane, scarifications géométriques qui s'allument, éventail de clous ; garde ses distances, chaînes qui jaillissent du sol sous le héros, revers parable). Dans la chapelle : un Desservant et un second Pénitent dans la crypte, un Hiérophante sur le chœur.
+- Les ennemis partagent une base commune (`Enemy`, `EnemyModel`) ; leurs attaques sont des ressources (`EnemyAttack`), écrites dans `data/enemies/*.tres` par `tools/make_enemy_data.gd`. Un ennemi qui se retrouve sur le héros (il le traverse) recule avant d'attaquer.
+- 21 tests (137 en tout) ; mode « m3 » de l'outil de captures.
+
 ## M2 – Combat de base (2026-11-14)
 
 - Attaque au Croc (J, X à la manette) : enchaînement de trois coups au sol (taille, revers, coup lourd par-dessus la tête), appui mémorisé pour enchaîner, roulade possible pendant le retour ; attaque en l'air (une par saut) ; attaque vers le bas (bas + attaque en l'air) qui fait rebondir sur l'ennemi. Le Croc sort tout seul en attaquant (sauf mur trop proche).
