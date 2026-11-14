@@ -21,6 +21,10 @@ const BALL_RADIUS := 0.13
 ## Ressort de la boule (raideur 1/s², amortissement relatif).
 const BALL_STIFFNESS := 140.0
 const BALL_DAMPING := 0.75
+## Pas d'intégration du ressort de la boule, et durée maximale prise en compte
+## par image.
+const BALL_STEP := 1.0 / 120.0
+const BALL_MAX_DELTA := 0.25
 
 @export var cloth_color := Color(0.34, 0.29, 0.21)
 @export var skin_color := Color(0.56, 0.51, 0.48)
@@ -248,14 +252,28 @@ func _apply_pose(p: Pose, w: float) -> void:
 func _place_flail(delta: float) -> void:
 	var hand := to_local(_arms[3].to_global(Vector3(0.0, -FOREARM - 0.05, 0.0)))
 	if delta > 0.0:
+		# Pas fixes : intégré d'un bloc, le ressort diverge dès qu'une image
+		# dure plus de ~0,1 s (saccade, fenêtre déplacée) et la boule part à
+		# l'infini, d'où des transformées NaN refusées par le rendu.
 		var damping := 2.0 * sqrt(BALL_STIFFNESS) * BALL_DAMPING
-		_ball_vel += ((_ball_target - _ball_pos) * BALL_STIFFNESS - _ball_vel * damping) * delta
-		_ball_pos += _ball_vel * delta
+		var remaining := minf(delta, BALL_MAX_DELTA)
+		while remaining > 0.0:
+			var step := minf(remaining, BALL_STEP)
+			_ball_vel += ((_ball_target - _ball_pos) * BALL_STIFFNESS - _ball_vel * damping) * step
+			_ball_pos += _ball_vel * step
+			remaining -= step
 	else:
 		_ball_pos = _ball_target
+	if not (_ball_pos.is_finite() and _ball_vel.is_finite() and hand.is_finite()):
+		_ball_pos = _ball_target
+		_ball_vel = Vector3.ZERO
 	var span := _ball_pos - hand
 	if span.length() > CHAIN_LENGTH:
-		_ball_pos = hand + span.normalized() * CHAIN_LENGTH
+		# Chaîne tendue : la boule s'arrête net, sans garder sa vitesse vers
+		# l'extérieur.
+		var out := span.normalized()
+		_ball_pos = hand + out * CHAIN_LENGTH
+		_ball_vel -= out * maxf(_ball_vel.dot(out), 0.0)
 	_ball_pos.y = maxf(_ball_pos.y, BALL_RADIUS)
 	_ball.position = _ball_pos
 	var slack := maxf(CHAIN_LENGTH - hand.distance_to(_ball_pos), 0.0)

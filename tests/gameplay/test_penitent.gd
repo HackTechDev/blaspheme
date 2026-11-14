@@ -100,3 +100,20 @@ func test_ignores_dead_player() -> void:
 	player.take_hit(Hit.make(500.0, 1.0, 0.0))
 	await frames(40)
 	assert_eq(enemy.state, Penitent.State.PATROL)
+
+
+func test_flail_survives_long_frames() -> void:
+	# Une image très longue (saccade, fenêtre déplacée) ne doit pas faire
+	# diverger le ressort de la boule jusqu'à des transformées NaN.
+	await make_room([], [], Vector3(-15.0, 0.0, 0.0))
+	var enemy := await add_penitent(Vector3(6.0, 0.0, 0.0))
+	var model := enemy.model as PenitentModel
+	model._ball_target = Vector3(1.5, 2.0, 1.5)
+	for i in 40:
+		model._place_flail(0.4 if i % 2 == 0 else 0.15)
+		model._ball_target = -model._ball_target
+	assert_true(model._ball_pos.is_finite(), "boule finie")
+	assert_true(model._ball_vel.is_finite(), "vitesse finie")
+	assert_lt(model._ball_vel.length(), 100.0, "pas d'emballement")
+	for link: Node3D in model._links:
+		assert_true(link.transform.is_finite(), "maillons finis")

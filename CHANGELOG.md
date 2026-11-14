@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Correctif : erreur « instance_set_transform … !v.is_finite() » (2026-11-14)
+
+- Le ressort qui anime la boule du fléau du Pénitent divergeait quand une image durait plus d'environ 0,1 s (saccade, fenêtre déplacée ou en arrière-plan) : la boule partait à l'infini, puis les maillons passaient en NaN, et le rendu inondait la console de cette erreur. Il est maintenant intégré par pas fixes de 1/120 s, la chaîne tendue arrête net la boule, et une valeur non finie remet la boule sur sa cible.
+- 1 test (149 en tout).
+
 ## Corps en collision (2026-11-14)
 
 - Le héros et les ennemis ne se traversent plus : leurs corps se bloquent. Les armes, elles, touchent toujours les corps.
