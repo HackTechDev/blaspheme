@@ -1,0 +1,203 @@
+class_name Room
+extends Node3D
+## Salle du monde : construction de la géométrie de jeu (blocs pleins,
+## plateformes traversantes) et du décor à partir de rectangles du plan XY.
+##
+## Les blocs ont une profondeur visuelle (de z = -`BACK_DEPTH` à
+## z = `FRONT_DEPTH`) ; seule la tranche z = 0 compte pour le jeu. Les chaînes
+## du décor sont regroupées dans un seul `MultiMeshInstance3D`.
+
+const BACK_DEPTH := 3.0
+const FRONT_DEPTH := 1.5
+const PLATFORM_DEPTH := 1.2
+## Pas entre deux maillons de chaîne (m).
+const LINK_STEP := 0.085
+
+## Limites de la salle pour la caméra (plan z = 0).
+@export var bounds: Rect2 = Rect2(-10.0, -2.0, 40.0, 16.0)
+
+static var _stone: StandardMaterial3D
+static var _wood: StandardMaterial3D
+static var _iron: StandardMaterial3D
+
+var _chain_links: Array[Transform3D] = []
+var _flicker: Array[OmniLight3D] = []
+var _flicker_base: Array[float] = []
+var _time := 0.0
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	for i in _flicker.size():
+		var t := _time * 9.0 + float(i) * 1.7
+		_flicker[i].light_energy = _flicker_base[i] * (0.86 + 0.08 * sin(t) + 0.06 * sin(t * 2.3 + 0.5))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"quit"):
+		get_tree().quit()
+
+
+## Bloc plein (couche Monde). `rect` : position = coin bas gauche, en mètres.
+func add_block(rect: Rect2, material: Material = null, back: float = BACK_DEPTH, front: float = FRONT_DEPTH) -> StaticBody3D:
+	var body := _static_body(rect, back, front, 1)
+	_add_visual(body, Vector3(rect.size.x, rect.size.y, back + front), material if material != null else stone_material())
+	add_child(body)
+	return body
+
+
+## Plateforme traversante par le dessous (couche Plateformes) : poutre de bois
+## cerclée de fer, suspendue au plafond par deux chaînes si `hang_to` est
+## au-dessus.
+func add_platform(rect: Rect2, hang_to: float = NAN) -> StaticBody3D:
+	var half := PLATFORM_DEPTH * 0.5
+	var body := _static_body(rect, half, half, 2)
+	_add_visual(body, Vector3(rect.size.x, rect.size.y, PLATFORM_DEPTH), wood_material())
+	for x: float in [-0.5 * rect.size.x + 0.15, 0.5 * rect.size.x - 0.15]:
+		var band := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.08, rect.size.y + 0.02, PLATFORM_DEPTH + 0.02)
+		band.mesh = mesh
+		band.material_override = iron_material()
+		band.position = Vector3(x, 0.0, 0.0)
+		body.add_child(band)
+	add_child(body)
+	if not is_nan(hang_to):
+		var top := rect.end.y
+		for x: float in [rect.position.x + 0.2, rect.end.x - 0.2]:
+			add_chain(Vector3(x, top, -half + 0.1), Vector3(x, hang_to, -half + 0.1))
+	return body
+
+
+## Chaîne droite de maillons entre deux points (décor, sans collision).
+func add_chain(from: Vector3, to: Vector3) -> void:
+	var length := from.distance_to(to)
+	var count := maxi(int(length / LINK_STEP), 1)
+	var dir := (to - from) / length
+	var up := Vector3.FORWARD if absf(dir.dot(Vector3.UP)) > 0.99 else Vector3.UP
+	# L'anneau (plan XZ) contient l'axe -Z, orienté le long de la chaîne ;
+	# un maillon sur deux est tourné d'un quart de tour autour de cet axe.
+	var basis := Basis.looking_at(dir, up)
+	for i in count:
+		var link_basis := basis * Basis(Vector3.BACK, PI / 2.0 * (i % 2))
+		_chain_links.append(Transform3D(link_basis.scaled_local(Vector3(1.0, 1.0, 1.35)), from + dir * (LINK_STEP * (float(i) + 0.5))))
+
+
+## Lumière de flamme qui vacille.
+func add_flame_light(at: Vector3, color: Color, energy: float, light_range: float, shadows: bool = false) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = energy
+	light.omni_range = light_range
+	light.omni_attenuation = 1.4
+	light.shadow_enabled = shadows
+	light.position = at
+	add_child(light)
+	_flicker.append(light)
+	_flicker_base.append(energy)
+	return light
+
+
+## Construit le `MultiMesh` de toutes les chaînes ajoutées.
+func finish_chains() -> void:
+	if _chain_links.is_empty():
+		return
+	var link := TorusMesh.new()
+	link.inner_radius = 0.028
+	link.outer_radius = 0.046
+	link.rings = 8
+	link.ring_segments = 5
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = link
+	multi.instance_count = _chain_links.size()
+	for i in _chain_links.size():
+		multi.set_instance_transform(i, _chain_links[i])
+	var instance := MultiMeshInstance3D.new()
+	instance.name = "Chains"
+	instance.multimesh = multi
+	instance.material_override = iron_material()
+	add_child(instance)
+	_chain_links.clear()
+
+
+# --- Matériaux partagés ----------------------------------------------------
+
+## Pierre : bruit cellulaire (blocs irréguliers) plaqué en triplanaire dans
+## les coordonnées du monde, avec relief.
+static func stone_material() -> StandardMaterial3D:
+	if _stone != null:
+		return _stone
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	noise.frequency = 0.012
+	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 3
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.1, 0.1, 0.12))
+	ramp.set_color(1, Color(0.42, 0.4, 0.42))
+	var albedo := NoiseTexture2D.new()
+	albedo.width = 512
+	albedo.height = 512
+	albedo.seamless = true
+	albedo.noise = noise
+	albedo.color_ramp = ramp
+	var normal := NoiseTexture2D.new()
+	normal.width = 512
+	normal.height = 512
+	normal.seamless = true
+	normal.noise = noise
+	normal.as_normal_map = true
+	normal.bump_strength = 6.0
+	_stone = StandardMaterial3D.new()
+	_stone.albedo_texture = albedo
+	_stone.albedo_color = Color(0.55, 0.55, 0.62)
+	_stone.normal_enabled = true
+	_stone.normal_texture = normal
+	_stone.roughness = 0.92
+	_stone.uv1_triplanar = true
+	_stone.uv1_world_triplanar = true
+	_stone.uv1_scale = Vector3.ONE * 0.25
+	return _stone
+
+
+static func wood_material() -> StandardMaterial3D:
+	if _wood == null:
+		_wood = StandardMaterial3D.new()
+		_wood.albedo_color = Color(0.16, 0.1, 0.07)
+		_wood.roughness = 0.85
+	return _wood
+
+
+static func iron_material() -> StandardMaterial3D:
+	if _iron == null:
+		_iron = StandardMaterial3D.new()
+		_iron.albedo_color = Color(0.16, 0.16, 0.17)
+		_iron.metallic = 0.85
+		_iron.roughness = 0.5
+	return _iron
+
+
+# --- Outils ----------------------------------------------------------------
+
+func _static_body(rect: Rect2, back: float, front: float, layer: int) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1 << (layer - 1)
+	body.collision_mask = 0
+	body.position = Vector3(rect.get_center().x, rect.get_center().y, (front - back) * 0.5)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(rect.size.x, rect.size.y, back + front)
+	shape.shape = box
+	body.add_child(shape)
+	return body
+
+
+func _add_visual(body: Node3D, size: Vector3, material: Material) -> void:
+	var visual := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	visual.mesh = mesh
+	visual.material_override = material
+	body.add_child(visual)

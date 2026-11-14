@@ -1,0 +1,96 @@
+extends Node
+## Captures d'écran de la salle d'essai pour vérifier le rendu.
+## godot --path . tools/screenshots.tscn -- <dossier de sortie>
+
+var level: TestChapel
+var out_dir := "user://screenshots"
+var frame := 0
+var script_steps: Array = []
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty():
+		out_dir = args[0]
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	add_child(level)
+	level.player.controls.scripted = true
+
+
+## Pas fixe : les images sont comptées en images de physique (60 par seconde).
+func _physics_process(_delta: float) -> void:
+	frame += 1
+	var p := level.player
+	var c := p.controls
+	match frame:
+		60:
+			_shot("01_idle_wide")
+		61:
+			level.camera.distance = 4.0
+			level.camera.elevation = 0.3
+			level.camera.height = 1.1
+			level.camera.look_ahead = 0.0
+			level.camera.snap()
+		75:
+			_shot("02_idle_close")
+		76:
+			c.move.x = 1.0
+		110:
+			_shot("03_run_close")
+		111:
+			c.jump = true
+		121:
+			_shot("04_jump_close")
+		150:
+			c.jump = false
+			c.move.x = 0.0
+			p.teleport(Vector3(13.8, 0.0, 0.0))
+			level.camera.snap()
+		170:
+			c.move.x = 1.0
+			c.jump = true
+		205:
+			c.jump = false
+			c.move.x = 0.0
+			_shot("05_hang_close")
+		210:
+			c.move.y = 1.0
+		226:
+			_shot("06_climb_close")
+		260:
+			c.move.y = 0.0
+			p.teleport(Vector3(20.0, 0.0, 0.0))
+			level.camera.snap()
+		280:
+			c.dodge = true
+		281:
+			c.dodge = false
+		290:
+			_shot("07_roll_close")
+		320:
+			level.camera.distance = 13.0
+			level.camera.elevation = 1.0
+			level.camera.height = 1.5
+			level.camera.look_ahead = 1.8
+			p.teleport(Vector3(30.5, 0.0, 0.0))
+			level.camera.snap()
+		350:
+			_shot("08_pit_wide")
+		351:
+			p.teleport(Vector3(55.0, 2.0, 0.0))
+			level.camera.snap()
+		380:
+			_shot("09_altar_wide")
+		381:
+			p.teleport(Vector3(14.0, 0.0, 0.0))
+			level.camera.snap()
+		410:
+			_shot("10_ledge_wide")
+		420:
+			get_tree().quit()
+
+
+func _shot(shot_name: String) -> void:
+	var image := get_viewport().get_texture().get_image()
+	image.save_png(out_dir.path_join(shot_name + ".png"))

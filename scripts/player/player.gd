@@ -1,0 +1,402 @@
+class_name Player
+extends CharacterBody3D
+## Le Captif : contrôleur de plateforme en 2.5D.
+##
+## Le héros se déplace sur le plan XY (z = 0) ; son modèle 3D pivote pour
+## faire face à sa direction. Les intentions viennent de `controls` (joueur ou
+## tests), les réglages de `stats`. Origine aux pieds.
+
+signal jumped
+signal landed(heavy: bool)
+signal ledge_grabbed
+signal ledge_climbed
+signal rolled
+
+enum State { GROUND, AIR, HANG, CLIMB, ROLL, RECOVER }
+
+const MASK_WORLD := 1
+const MASK_PLATFORMS := 2
+const RADIUS := 0.3
+const STAND_HEIGHT := 1.8
+const LOW_HEIGHT := 0.9
+## Hauteur du rebord au-dessus des pieds quand le héros y est suspendu.
+const HANG_HEIGHT := 1.95
+## Plage de hauteur (au-dessus des pieds) où un rebord peut être saisi.
+const LEDGE_MIN := 1.55
+const LEDGE_MAX := 2.3
+## Durée d'un demi-tour du modèle.
+const TURN_TIME := 0.12
+## Seuil du stick pour une direction franche.
+const DEADZONE := 0.2
+
+@export var stats: PlayerStats
+
+var controls := PlayerControls.new()
+var state: State = State.AIR
+## 1 vers la droite (+X), -1 vers la gauche.
+var facing: float = 1.0
+
+var _jump_held := false
+var _dodge_held := false
+var _up_held := false
+var _down_held := false
+var _jump_buffer := 0.0
+var _coyote := 0.0
+## Vrai pendant un saut dont on peut encore couper la montée.
+var _jumping := false
+var _drop_timer := 0.0
+var _regrab_timer := 0.0
+var _roll_cooldown := 0.0
+var _roll_t := 0.0
+var _roll_dir := 1.0
+var _recover_t := 0.0
+var _climb_t := 0.0
+var _climb_from := Vector3.ZERO
+var _ledge_top := 0.0
+var _ledge_wall := 0.0
+var _platforms_solid := true
+## Orientation affichée du modèle, de -1 à 1 (suit `facing`).
+var _turn := 1.0
+var _stand_query: CapsuleShape3D
+var _low_query: CapsuleShape3D
+
+@onready var _visual: Node3D = $Visual
+@onready var _model: CaptiveModel = $Visual/Model
+@onready var _stand_shape: CollisionShape3D = $StandShape
+@onready var _low_shape: CollisionShape3D = $LowShape
+
+
+func _ready() -> void:
+	if stats == null:
+		stats = load("res://data/player/captive.tres") as PlayerStats
+	# Formes de requête un peu plus petites que les collisions : un contact
+	# (sol sous les pieds, mur à côté) ne compte pas comme un chevauchement.
+	_stand_query = CapsuleShape3D.new()
+	_stand_query.radius = RADIUS - 0.03
+	_stand_query.height = STAND_HEIGHT - 0.06
+	_low_query = CapsuleShape3D.new()
+	_low_query.radius = RADIUS - 0.03
+	_low_query.height = LOW_HEIGHT - 0.06
+	_set_low(false)
+	_turn = facing
+	_update_model(0.0)
+
+
+func _physics_process(delta: float) -> void:
+	controls.read_input()
+	var jump_pressed := controls.jump and not _jump_held
+	var dodge_pressed := controls.dodge and not _dodge_held
+	var up := controls.move.y > 0.5
+	var down := controls.move.y < -0.5
+	var up_pressed := up and not _up_held
+	var down_pressed := down and not _down_held
+	_jump_held = controls.jump
+	_dodge_held = controls.dodge
+	_up_held = up
+	_down_held = down
+
+	if jump_pressed:
+		_jump_buffer = stats.jump_buffer
+	else:
+		_jump_buffer = maxf(_jump_buffer - delta, 0.0)
+	_coyote = maxf(_coyote - delta, 0.0)
+	_drop_timer = maxf(_drop_timer - delta, 0.0)
+	_regrab_timer = maxf(_regrab_timer - delta, 0.0)
+	_roll_cooldown = maxf(_roll_cooldown - delta, 0.0)
+
+	match state:
+		State.GROUND, State.AIR:
+			_update_move(delta, dodge_pressed)
+		State.HANG:
+			_update_hang(up_pressed or jump_pressed, down_pressed)
+		State.CLIMB:
+			_update_climb(delta)
+		State.ROLL:
+			_update_roll(delta)
+		State.RECOVER:
+			_update_recover(delta)
+	velocity.z = 0.0
+	if absf(position.z) > 0.0001:
+		position.z = 0.0
+	_update_model(delta)
+
+
+## Vrai pendant la fenêtre d'invulnérabilité de la roulade.
+func is_invulnerable() -> bool:
+	return state == State.ROLL and _roll_t >= stats.roll_iframes_start and _roll_t <= stats.roll_iframes_end
+
+
+## Vrai si le héros est debout ou en marche au sol.
+func is_grounded() -> bool:
+	return state == State.GROUND
+
+
+## Place le héros (réapparition, tests) en remettant son état à zéro.
+func teleport(at: Vector3, face: float = 1.0) -> void:
+	global_position = Vector3(at.x, at.y, 0.0)
+	velocity = Vector3.ZERO
+	facing = signf(face) if face != 0.0 else 1.0
+	_turn = facing
+	state = State.AIR
+	_set_low(false)
+	_jumping = false
+	reset_physics_interpolation()
+
+
+# --- Course et saut --------------------------------------------------------
+
+func _update_move(delta: float, dodge_pressed: bool) -> void:
+	var on_floor := is_on_floor()
+	var input_x := controls.move.x if absf(controls.move.x) > DEADZONE else 0.0
+	if input_x != 0.0:
+		facing = signf(input_x)
+	var target := input_x * stats.run_speed
+	var accel: float
+	if on_floor:
+		accel = stats.ground_accel if target != 0.0 else stats.ground_decel
+	else:
+		accel = stats.air_accel if target != 0.0 else stats.air_decel
+	velocity.x = move_toward(velocity.x, target, accel * delta)
+
+	if on_floor and dodge_pressed and _roll_cooldown <= 0.0:
+		_start_roll(input_x)
+		return
+
+	if _jump_buffer > 0.0 and on_floor and controls.move.y < -0.5 and _standing_on_platform():
+		# Bas + saut sur une plateforme traversante : on se laisse tomber.
+		_jump_buffer = 0.0
+		_drop_timer = stats.drop_through_time
+		_coyote = 0.0
+	elif _jump_buffer > 0.0 and (on_floor or _coyote > 0.0):
+		velocity.y = stats.jump_velocity()
+		_jump_buffer = 0.0
+		_coyote = 0.0
+		_jumping = true
+		state = State.AIR
+		jumped.emit()
+		Sfx.play_at(&"jump", global_position, -10.0)
+
+	if _jumping and not controls.jump and velocity.y > stats.jump_cut_speed:
+		velocity.y = stats.jump_cut_speed
+	if velocity.y <= 0.0:
+		_jumping = false
+	var gravity := stats.gravity if velocity.y > 0.0 else stats.fall_gravity
+	velocity.y = maxf(velocity.y - gravity * delta, -stats.max_fall_speed)
+
+	_update_platform_mask()
+	var fall_speed := -velocity.y
+	move_and_slide()
+	if is_on_floor():
+		var was_airborne := state == State.AIR
+		state = State.GROUND
+		_coyote = stats.coyote_time
+		_jumping = false
+		if was_airborne:
+			_land(fall_speed)
+	else:
+		state = State.AIR
+		_try_grab_ledge()
+
+
+func _land(speed: float) -> void:
+	var heavy := speed >= stats.hard_landing_speed
+	if heavy:
+		state = State.RECOVER
+		_recover_t = 0.0
+		velocity.x = 0.0
+		Sfx.play_at(&"land_heavy", global_position, -2.0)
+	elif speed > 3.0:
+		Sfx.play_at(&"land", global_position, -12.0 + 8.0 * speed / stats.hard_landing_speed)
+	_model.land_impact(clampf(speed / stats.hard_landing_speed, 0.0, 1.0))
+	landed.emit(heavy)
+	EventBus.player_landed.emit(self, heavy)
+
+
+func _update_recover(delta: float) -> void:
+	_recover_t += delta
+	velocity.x = move_toward(velocity.x, 0.0, stats.ground_decel * delta)
+	velocity.y = maxf(velocity.y - stats.fall_gravity * delta, -stats.max_fall_speed)
+	move_and_slide()
+	if _recover_t >= stats.recovery_time:
+		state = State.GROUND if is_on_floor() else State.AIR
+
+
+# --- Plateformes traversantes ----------------------------------------------
+
+## Les plateformes ne retiennent le héros que s'il descend, n'a pas demandé à
+## les traverser, et n'est pas déjà en train de passer au travers.
+func _update_platform_mask() -> void:
+	var want := velocity.y <= 0.0 and _drop_timer <= 0.0
+	if want == _platforms_solid:
+		return
+	if want and _overlaps(MASK_PLATFORMS, global_position, state == State.ROLL):
+		return
+	_platforms_solid = want
+	set_collision_mask_value(2, want)
+
+
+func _standing_on_platform() -> bool:
+	var feet := global_position
+	var query := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 0.1, feet + Vector3.DOWN * 0.15, MASK_WORLD | MASK_PLATFORMS, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	var body := hit.collider as CollisionObject3D
+	return body != null and body.get_collision_layer_value(2) and not body.get_collision_layer_value(1)
+
+
+# --- Rebords ---------------------------------------------------------------
+
+func _try_grab_ledge() -> void:
+	if velocity.y > stats.grab_max_rise or _regrab_timer > 0.0:
+		return
+	if controls.move.y < -0.5 or controls.move.x * facing < -DEADZONE:
+		return
+	var ledge := find_ledge(facing)
+	if ledge.is_empty():
+		return
+	state = State.HANG
+	_ledge_top = ledge.top
+	_ledge_wall = ledge.wall_x
+	velocity = Vector3.ZERO
+	_jumping = false
+	global_position = Vector3(_ledge_wall - facing * (RADIUS + 0.02), _ledge_top - HANG_HEIGHT, 0.0)
+	_turn = facing
+	reset_physics_interpolation()
+	ledge_grabbed.emit()
+	Sfx.play_at(&"grab", global_position + Vector3.UP * HANG_HEIGHT, -8.0)
+
+
+## Cherche un rebord saisissable devant le héros (`dir` : ±1). Renvoie
+## `{top, wall_x}` (hauteur du dessus, abscisse de la face) ou un dictionnaire
+## vide. Il faut un coin franc : une face verticale sous un dessus horizontal,
+## de la place pour se tenir debout dessus et pour pendre dessous.
+func find_ledge(dir: float) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var feet := global_position
+	var probe_x := feet.x + dir * (RADIUS + 0.25)
+	var mask := MASK_WORLD | MASK_PLATFORMS
+	var down := PhysicsRayQueryParameters3D.create(Vector3(probe_x, feet.y + LEDGE_MAX + 0.3, 0.0), Vector3(probe_x, feet.y + LEDGE_MIN, 0.0), mask, [get_rid()])
+	var top_hit := space.intersect_ray(down)
+	if top_hit.is_empty() or top_hit.normal.y < 0.9:
+		return {}
+	var top: float = top_hit.position.y
+	if top > feet.y + LEDGE_MAX:
+		return {}
+	var side := PhysicsRayQueryParameters3D.create(Vector3(feet.x, top - 0.08, 0.0), Vector3(feet.x + dir * (RADIUS + 0.45), top - 0.08, 0.0), mask, [get_rid()])
+	var wall_hit := space.intersect_ray(side)
+	if wall_hit.is_empty() or absf(wall_hit.normal.x) < 0.9:
+		return {}
+	var wall_x: float = wall_hit.position.x
+	if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.15), top + 0.03, 0.0)):
+		return {}
+	if _overlaps(MASK_WORLD, Vector3(wall_x - dir * (RADIUS + 0.02), top - HANG_HEIGHT, 0.0)):
+		return {}
+	return {"top": top, "wall_x": wall_x}
+
+
+func _update_hang(climb_pressed: bool, drop_pressed: bool) -> void:
+	velocity = Vector3.ZERO
+	if climb_pressed:
+		state = State.CLIMB
+		_climb_t = 0.0
+		_climb_from = global_position
+		_jump_buffer = 0.0
+		Sfx.play_at(&"climb", global_position + Vector3.UP * HANG_HEIGHT, -8.0)
+	elif drop_pressed:
+		state = State.AIR
+		_regrab_timer = stats.regrab_delay
+
+
+## Se hisser : le corps monte d'abord le long du mur, puis avance sur le
+## dessus. Déplacement scripté, sans collision (le chemin est vérifié par
+## `find_ledge`).
+func _update_climb(delta: float) -> void:
+	_climb_t += delta / stats.climb_time
+	var t := minf(_climb_t, 1.0)
+	var stand := Vector3(_ledge_wall + facing * (RADIUS + 0.15), _ledge_top, 0.0)
+	var rise := smoothstep(0.0, 0.62, t)
+	var forward := smoothstep(0.45, 1.0, t)
+	global_position = Vector3(lerpf(_climb_from.x, stand.x, forward), lerpf(_climb_from.y, stand.y, rise), 0.0)
+	velocity = Vector3.ZERO
+	if _climb_t >= 1.0:
+		state = State.GROUND
+		_coyote = stats.coyote_time
+		# Posé sur le dessus : rien à traverser, le rebord peut être une plateforme.
+		_platforms_solid = true
+		set_collision_mask_value(2, true)
+		apply_floor_snap()
+		ledge_climbed.emit()
+
+
+# --- Roulade ---------------------------------------------------------------
+
+func _start_roll(input_x: float) -> void:
+	_roll_dir = signf(input_x) if input_x != 0.0 else facing
+	facing = _roll_dir
+	_turn = facing
+	state = State.ROLL
+	_roll_t = 0.0
+	_jumping = false
+	_set_low(true)
+	rolled.emit()
+	Sfx.play_at(&"roll", global_position, -8.0)
+
+
+func _update_roll(delta: float) -> void:
+	_roll_t += delta
+	var speed := stats.roll_speed if _roll_t < stats.roll_time * 0.75 else stats.roll_speed * 0.55
+	velocity.x = _roll_dir * speed
+	velocity.y = maxf(velocity.y - stats.fall_gravity * delta, -stats.max_fall_speed)
+	_update_platform_mask()
+	move_and_slide()
+	# Sous un plafond bas, la roulade continue jusqu'à pouvoir se relever.
+	if _roll_t >= stats.roll_time and _can_stand():
+		_set_low(false)
+		_roll_cooldown = stats.roll_cooldown
+		state = State.GROUND if is_on_floor() else State.AIR
+		if state == State.GROUND:
+			_coyote = stats.coyote_time
+
+
+# --- Outils ----------------------------------------------------------------
+
+func _set_low(low: bool) -> void:
+	_stand_shape.disabled = low
+	_low_shape.disabled = not low
+
+
+func _can_stand() -> bool:
+	return not _overlaps(MASK_WORLD, global_position)
+
+
+## Vrai si la forme du héros (debout, ou basse pour `low`), placée pieds à
+## `at`, chevauche un corps des couches `mask`.
+func _overlaps(mask: int, at: Vector3, low: bool = false) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _low_query if low else _stand_query
+	var height := LOW_HEIGHT if low else STAND_HEIGHT
+	query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * (height * 0.5))
+	query.collision_mask = mask
+	query.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _update_model(delta: float) -> void:
+	if delta > 0.0:
+		_turn = move_toward(_turn, facing, delta * 2.0 / TURN_TIME)
+	else:
+		_turn = facing
+	# De -π/2 (face à +X) à +π/2 (face à -X) en passant par π : le demi-tour
+	# se fait face à la caméra.
+	_visual.rotation.y = PI + _turn * PI / 2.0
+	_model.move_ratio = clampf(absf(velocity.x) / stats.run_speed, 0.0, 1.0) if state == State.GROUND else 0.0
+	_model.airborne = state == State.AIR
+	_model.vertical_speed = velocity.y
+	_model.hanging = state == State.HANG
+	_model.climb_progress = minf(_climb_t, 1.0) if state == State.CLIMB else -1.0
+	_model.roll_progress = fposmod(_roll_t / stats.roll_time, 1.0) if state == State.ROLL else -1.0
+	_model.recover_progress = _recover_t / stats.recovery_time if state == State.RECOVER else -1.0
+	if state == State.HANG or state == State.CLIMB:
+		# Position du rebord dans le repère du modèle (-Z = devant).
+		_model.ledge = Vector3(0.0, _ledge_top - global_position.y, -(_ledge_wall - global_position.x) * facing)

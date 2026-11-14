@@ -1,0 +1,53 @@
+class_name PlayerStats
+extends Resource
+## Réglages de déplacement du héros (m, s, m/s, m/s²).
+
+@export_group("Course")
+@export var run_speed: float = 5.5
+## Accélération et freinage au sol, puis en l'air.
+@export var ground_accel: float = 60.0
+@export var ground_decel: float = 70.0
+@export var air_accel: float = 35.0
+@export var air_decel: float = 18.0
+
+@export_group("Saut")
+## Hauteur atteinte (pieds) en gardant le bouton enfoncé.
+@export var jump_height: float = 2.3
+## Gravité à la montée et à la descente (plus forte : chute plus franche).
+@export var gravity: float = 30.0
+@export var fall_gravity: float = 42.0
+@export var max_fall_speed: float = 20.0
+## Vitesse de montée plafonnée quand on relâche le saut (saut court).
+@export var jump_cut_speed: float = 3.5
+## Délai après avoir quitté un bord pendant lequel on peut encore sauter.
+@export var coyote_time: float = 0.1
+## Un saut demandé juste avant de toucher le sol part à la réception.
+@export var jump_buffer: float = 0.12
+## Vitesse de chute au-delà de laquelle la réception est lourde.
+@export var hard_landing_speed: float = 17.0
+## Durée de la récupération après une réception lourde.
+@export var recovery_time: float = 0.45
+## Durée pendant laquelle une plateforme traversante est ignorée pour descendre.
+@export var drop_through_time: float = 0.25
+
+@export_group("Rebords")
+## Vitesse de montée maximale pour s'agripper (proche du sommet du saut).
+@export var grab_max_rise: float = 2.0
+## Durée pour se hisser sur un rebord.
+@export var climb_time: float = 0.75
+## Délai avant de pouvoir se rattraper après avoir lâché un rebord.
+@export var regrab_delay: float = 0.35
+
+@export_group("Roulade")
+@export var roll_speed: float = 7.5
+@export var roll_time: float = 0.5
+## Fenêtre d'invulnérabilité, en secondes depuis le début de la roulade.
+@export var roll_iframes_start: float = 0.04
+@export var roll_iframes_end: float = 0.36
+## Délai entre deux roulades.
+@export var roll_cooldown: float = 0.15
+
+
+## Vitesse verticale de départ pour atteindre `jump_height`.
+func jump_velocity() -> float:
+	return sqrt(2.0 * gravity * jump_height)

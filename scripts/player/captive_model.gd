@@ -1,0 +1,709 @@
+class_name CaptiveModel
+extends Node3D
+## Modèle 3D procédural du Captif, le héros.
+##
+## Squelette, IK des bras et outils d'images clés repris de `SoldierModel`
+## (projet *Commando*) ; silhouette gothique : cage de fer verrouillée sur la
+## tête, manteau en lambeaux, chaînes rivées, le Croc (lame-crochet) à la main.
+## Le modèle regarde vers -Z, pieds à l'origine. L'animation est procédurale :
+## chaque image, une pose cible (`Pose`) est calculée selon l'état, puis les
+## articulations la rejoignent avec un lissage.
+
+const HIP_HEIGHT := 0.92
+const THIGH_LENGTH := 0.44
+const SHIN_LENGTH := 0.40
+const UPPER_ARM_LENGTH := 0.29
+const FOREARM_LENGTH := 0.29
+const ANKLE_MIN := -0.9
+const ANKLE_MAX := 1.0
+## Direction des coudes par défaut (repère du torse, x vers l'extérieur).
+const ARM_POLE := Vector3(0.7, -1.0, 0.2)
+## Coudes vers l'extérieur et l'arrière, bras levés (suspendu).
+const HANG_POLE := Vector3(1.0, 0.2, 0.6)
+## Le Croc dans la main droite : inclinaison de la lame par rapport à
+## l'avant-bras (vers l'avant).
+const SWORD_TILT := 1.15
+## Le Croc rangé dans le dos (repère du torse), poignée à l'épaule droite,
+## lame en travers vers la hanche gauche.
+static var sword_back := Transform3D(Basis.from_euler(Vector3(0.0, 0.0, -0.55)), Vector3(0.18, 0.62, 0.2))
+const SHEATH_TIME := 0.22
+## Cadence de la course (rad/s) à pleine vitesse (5,5 m/s : environ 2,9 m par cycle).
+const RUN_PHASE_RATE := 12.0
+
+# Se hisser sur un rebord (instants 0..1, synchronisés avec le trajet du corps
+# dans `Player._update_climb`) : suspendu, traction (coudes pliés), buste
+# par-dessus le rebord, genou gauche posé dessus, redressement.
+const CLIMB_TIMES: Array[float] = [0.0, 0.35, 0.6, 0.8, 1.0]
+const CLIMB_HIPS: Array[float] = [0.98, 0.95, 0.62, 0.55, 0.9]
+const CLIMB_LEAN: Array[float] = [-0.1, -0.45, -0.7, -0.35, -0.08]
+const CLIMB_THIGH_L: Array[float] = [0.25, 0.5, 1.6, 1.45, 0.15]
+const CLIMB_KNEE_L: Array[float] = [-0.6, -1.0, -2.0, -1.45, -0.2]
+const CLIMB_THIGH_R: Array[float] = [0.1, 0.2, 0.7, -0.1, -0.1]
+const CLIMB_KNEE_R: Array[float] = [-0.35, -0.5, -1.6, -1.47, -0.1]
+const CLIMB_BODY_Z: Array[float] = [-0.1, -0.12, -0.08, 0.0, 0.0]
+const CLIMB_HEAD: Array[float] = [0.35, 0.1, 0.05, 0.0, -0.1]
+# Réception lourde (instants 0..1 de la récupération) : un genou à terre,
+# main gauche au sol, puis redressement.
+const RECOVER_TIMES: Array[float] = [0.0, 0.15, 0.6, 1.0]
+const RECOVER_HIPS: Array[float] = [0.8, 0.52, 0.55, 0.88]
+const RECOVER_THIGH_L: Array[float] = [0.5, 1.45, 1.4, 0.18]
+const RECOVER_KNEE_L: Array[float] = [-1.0, -1.45, -1.4, -0.25]
+const RECOVER_THIGH_R: Array[float] = [0.4, -0.1, -0.1, -0.12]
+const RECOVER_KNEE_R: Array[float] = [-1.0, -1.47, -1.45, -0.1]
+const RECOVER_LEAN: Array[float] = [-0.3, -0.6, -0.4, -0.1]
+
+@export var coat_color := Color(0.17, 0.15, 0.16)
+@export var leather_color := Color(0.32, 0.21, 0.14)
+@export var skin_color := Color(0.78, 0.72, 0.66)
+@export var iron_color := Color(0.38, 0.38, 0.4)
+@export var brass_color := Color(0.55, 0.4, 0.18)
+@export var bandage_color := Color(0.62, 0.56, 0.47)
+@export var blood_color := Color(0.32, 0.03, 0.03)
+## Lueur des yeux derrière la cage.
+@export var eye_color := Color(1.0, 0.35, 0.15)
+## Calques de rendu des maillages : le calque 2 reçoit la lumière propre au
+## héros (`CharacterLight`, qui n'éclaire que lui).
+@export_flags_3d_render var render_layers: int = 0b11
+
+## Vitesse au sol, de 0 (arrêt) à 1 (course).
+var move_ratio: float = 0.0
+## En l'air (saut, chute) et vitesse verticale (m/s, + vers le haut).
+var airborne: bool = false
+var vertical_speed: float = 0.0
+## Suspendu à un rebord.
+var hanging: bool = false
+## Position du rebord saisi, dans le repère du modèle (suspendu ou en escalade).
+var ledge: Vector3 = Vector3(0.0, 1.95, -0.32)
+## Avancement (0 à 1) pour se hisser, de la roulade, de la récupération
+## après une réception lourde ; négatif hors de ces actions.
+var climb_progress: float = -1.0
+var roll_progress: float = -1.0
+var recover_progress: float = -1.0
+
+var _body: Node3D
+var _hips: Node3D
+var _torso: Node3D
+var _head: Node3D
+var _leg_l: Node3D
+var _leg_r: Node3D
+var _knee_l: Node3D
+var _knee_r: Node3D
+var _ankle_l: Node3D
+var _ankle_r: Node3D
+## Pivots des bras : [épaule gauche, coude gauche, épaule droite, coude droit].
+var _arm_joints: Array[Node3D] = []
+## Pans du manteau : avant G/D, arrière G/D, flanc G/D.
+var _flaps: Array[Node3D] = []
+var _sword: Node3D
+var _sheath: float = 0.0
+var _sword_tilt: float = SWORD_TILT
+var _phase: float = 0.0
+var _last_step: int = 0
+var _time: float = 0.0
+## Choc de la dernière réception (0 à 1), qui s'amortit.
+var _land_kick: float = 0.0
+var _pitch: float = 0.0
+
+var _m_coat: StandardMaterial3D
+var _m_leather: StandardMaterial3D
+var _m_skin: StandardMaterial3D
+var _m_iron: StandardMaterial3D
+var _m_brass: StandardMaterial3D
+var _m_bandage: StandardMaterial3D
+var _m_blood: StandardMaterial3D
+var _m_eye: StandardMaterial3D
+var _m_blade: StandardMaterial3D
+
+
+## Pose cible d'une image. Mains dans le repère du torse.
+class Pose:
+	var pitch := 0.0
+	## Hauteur du centre de rotation du corps (roulade).
+	var pivot_y := 0.0
+	var body_pos := Vector3.ZERO
+	var hips_y := HIP_HEIGHT
+	var thigh := Vector2.ZERO
+	var knee := Vector2.ZERO
+	var spread := Vector2.ZERO
+	var lean := 0.0
+	var side := 0.0
+	var twist := 0.0
+	var head := Vector2.ZERO
+	var left := Vector3(-0.27, 0.06, -0.05)
+	var right := Vector3(0.27, 0.1, -0.15)
+	var pole := ARM_POLE
+	var sheath := 0.0
+	## Inclinaison du Croc par rapport à l'avant-bras (+ vers l'avant).
+	var sword_tilt := SWORD_TILT
+	## Pans du manteau soulevés (chute, roulade).
+	var coat := 0.0
+	## Vitesse de rapprochement des articulations (1/s).
+	var rate := 14.0
+	## Rotation du corps imposée sans lissage (elle fait un tour complet).
+	var direct_pitch := false
+
+
+func _ready() -> void:
+	_m_coat = _mat(coat_color, 0.9)
+	_m_leather = _mat(leather_color, 0.6)
+	_m_skin = _mat(skin_color, 0.75)
+	_m_iron = _mat(iron_color, 0.45, 0.85)
+	_m_brass = _mat(brass_color, 0.35, 0.9)
+	_m_bandage = _mat(bandage_color, 0.95)
+	_m_blood = _mat(blood_color, 0.5)
+	_m_eye = _mat(eye_color, 1.0)
+	_m_eye.emission_enabled = true
+	_m_eye.emission = eye_color
+	_m_eye.emission_energy_multiplier = 3.0
+	_m_blade = _mat(Color(0.62, 0.6, 0.58), 0.38, 0.6)
+
+	_body = _pivot(self, Vector3.ZERO, "Body")
+	_hips = _pivot(_body, Vector3(0.0, HIP_HEIGHT, 0.0), "Hips")
+	_build_legs()
+	_build_coat()
+	_build_torso()
+	_build_head()
+	_build_arm(-1.0)
+	_build_arm(1.0)
+	_build_sword()
+	var rest := Pose.new()
+	var arms := _solve_arms(rest.left, rest.right, rest.pole)
+	for i in _arm_joints.size():
+		_arm_joints[i].quaternion = arms[i]
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_land_kick = maxf(_land_kick - delta * 4.0, 0.0)
+	var pose := Pose.new()
+	if climb_progress >= 0.0:
+		_pose_climb(pose, climb_progress)
+	elif hanging:
+		_pose_hang(pose)
+	elif roll_progress >= 0.0:
+		_pose_roll(pose, roll_progress)
+	elif recover_progress >= 0.0:
+		_pose_recover(pose, recover_progress)
+	elif airborne:
+		_pose_air(pose)
+	else:
+		_pose_ground(pose, delta)
+	_apply(pose, delta)
+
+
+## Réception d'une chute : `strength` de 0 (petit saut) à 1 (chute lourde).
+func land_impact(strength: float) -> void:
+	_land_kick = maxf(_land_kick, clampf(strength, 0.0, 1.0))
+
+
+## Position du Croc (repère du torse), pour les tests et les effets.
+func sword_transform() -> Transform3D:
+	return _sword.transform
+
+
+# --- Poses -----------------------------------------------------------------
+
+func _pose_ground(p: Pose, delta: float) -> void:
+	var r := clampf(move_ratio, 0.0, 1.0)
+	_phase += delta * RUN_PHASE_RATE * (0.35 + 0.65 * r) * minf(r * 4.0, 1.0)
+	_play_steps(r)
+	var s := sin(_phase)
+	var c := cos(_phase)
+	var swing := 0.8 * r
+	var idle := 1.0 - r
+	# Garde au repos : pied gauche en avant, genoux souples, tête inclinée.
+	var dip := 0.04 * idle + 0.14 * _land_kick
+	var bend := _knee_bend(dip)
+	p.hips_y = HIP_HEIGHT - dip + absf(s) * 0.05 * r
+	p.thigh = Vector2(s * swing + 0.2 * idle + bend, -s * swing - 0.14 * idle + bend)
+	p.knee = Vector2(-maxf(-c, 0.0) * swing * 1.8 - 0.2 * idle - 2.0 * bend, -maxf(c, 0.0) * swing * 1.8 - 0.06 * idle - 2.0 * bend)
+	p.spread = Vector2(-0.05, 0.05) * idle
+	var breath := sin(_time * 1.6) * 0.015
+	p.lean = -0.06 * idle - 0.22 * r + breath - 0.2 * _land_kick
+	p.side = s * 0.05 * r
+	p.twist = -s * 0.18 * r + 0.15 * idle
+	p.head = Vector2(-0.18 * idle + 0.12 * r + 0.15 * _land_kick, -0.1 * idle)
+	# Bras gauche balancé à l'opposé de la jambe gauche ; le Croc tenu bas
+	# devant au repos, traîné en arrière en courant.
+	p.left = Vector3(-0.27, 0.06 + 0.08 * r, -0.06 + 0.3 * s * r)
+	p.right = Vector3(0.27, 0.1 + 0.04 * r, -0.2 * idle + (0.12 - 0.12 * s) * r)
+	# En courant, la lame traîne derrière, pointe vers le sol.
+	p.sword_tilt = lerpf(SWORD_TILT, -0.7, r)
+	p.coat = 0.1 * r
+	p.rate = 14.0
+
+
+func _pose_air(p: Pose) -> void:
+	var rise := clampf(vertical_speed / 8.0, -1.0, 1.0)
+	var up := maxf(rise, 0.0)
+	var down := maxf(-rise, 0.0)
+	# Montée : genou gauche haut ; chute : jambes tendues vers le sol, bras
+	# écartés, manteau soulevé.
+	p.thigh = Vector2(0.25 + 0.85 * up + 0.2 * down, -0.1 - 0.1 * up + 0.15 * down)
+	p.knee = Vector2(-0.4 - 1.1 * up - 0.2 * down, -0.3 - 0.4 * up - 0.25 * down)
+	p.spread = Vector2(-0.08, 0.08) * down
+	p.lean = -0.12 * up + 0.08 * down
+	p.head = Vector2(0.15 * up - 0.25 * down, 0.0)
+	p.left = Vector3(-0.34, 0.25 + 0.2 * down, -0.12)
+	p.right = Vector3(0.34, 0.18 + 0.15 * down, 0.02)
+	p.sword_tilt = -0.2
+	p.coat = 0.2 + 0.7 * down
+	p.rate = 10.0
+
+
+func _pose_hang(p: Pose) -> void:
+	var sway := sin(_time * 2.2)
+	p.body_pos = Vector3(0.0, 0.06, -0.1)
+	p.thigh = Vector2(0.28 + 0.05 * sway, 0.08 - 0.05 * sway)
+	p.knee = Vector2(-0.65, -0.35)
+	p.lean = -0.05
+	p.head = Vector2(0.35, 0.0)
+	var hands := _ledge_hands(p)
+	p.left = hands[0]
+	p.right = hands[1]
+	p.pole = HANG_POLE
+	p.sheath = 1.0
+	p.coat = 0.05
+	p.rate = 18.0
+
+
+func _pose_climb(p: Pose, t: float) -> void:
+	p.hips_y = _keys(CLIMB_TIMES, CLIMB_HIPS, t)
+	p.lean = _keys(CLIMB_TIMES, CLIMB_LEAN, t)
+	p.thigh = Vector2(_keys(CLIMB_TIMES, CLIMB_THIGH_L, t), _keys(CLIMB_TIMES, CLIMB_THIGH_R, t))
+	p.knee = Vector2(_keys(CLIMB_TIMES, CLIMB_KNEE_L, t), _keys(CLIMB_TIMES, CLIMB_KNEE_R, t))
+	p.body_pos = Vector3(0.0, 0.0, _keys(CLIMB_TIMES, CLIMB_BODY_Z, t))
+	p.head = Vector2(_keys(CLIMB_TIMES, CLIMB_HEAD, t), 0.0)
+	# Mains sur le rebord pendant la traction, puis sur le genou avancé.
+	var hands := _ledge_hands(p)
+	var release := smoothstep(0.5, 0.75, t)
+	p.left = hands[0].lerp(Vector3(-0.2, 0.0, -0.35), release)
+	p.right = hands[1].lerp(Vector3(0.27, 0.1, -0.2), release)
+	p.pole = HANG_POLE.lerp(ARM_POLE, release)
+	p.sheath = 1.0 - smoothstep(0.85, 1.0, t)
+	p.rate = 30.0
+
+
+## Roulade avant : groupé, un tour complet autour du centre du corps.
+func _pose_roll(p: Pose, t: float) -> void:
+	var tuck := smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.82, 1.0, t))
+	p.direct_pitch = true
+	p.pitch = -TAU * smoothstep(0.08, 0.88, t)
+	p.pivot_y = 0.45
+	p.hips_y = lerpf(HIP_HEIGHT, 0.5, tuck)
+	p.thigh = Vector2(1.9, 1.75) * tuck
+	p.knee = Vector2(-2.3, -2.2) * tuck
+	p.lean = -0.9 * tuck
+	p.head = Vector2(-0.5 * tuck, 0.0)
+	p.left = Vector3(-0.27, 0.06, -0.05).lerp(Vector3(-0.15, 0.15, -0.35), tuck)
+	p.right = Vector3(0.27, 0.1, -0.15).lerp(Vector3(0.18, 0.2, -0.3), tuck)
+	p.sword_tilt = -1.2
+	p.coat = 0.6 * tuck
+	p.rate = 30.0
+
+
+func _pose_recover(p: Pose, t: float) -> void:
+	p.hips_y = _keys(RECOVER_TIMES, RECOVER_HIPS, t)
+	p.thigh = Vector2(_keys(RECOVER_TIMES, RECOVER_THIGH_L, t), _keys(RECOVER_TIMES, RECOVER_THIGH_R, t))
+	p.knee = Vector2(_keys(RECOVER_TIMES, RECOVER_KNEE_L, t), _keys(RECOVER_TIMES, RECOVER_KNEE_R, t))
+	p.lean = _keys(RECOVER_TIMES, RECOVER_LEAN, t)
+	p.head = Vector2(-0.3 + 0.3 * t, 0.0)
+	# Main gauche posée au sol, Croc planté devant.
+	var down := 1.0 - smoothstep(0.55, 1.0, t)
+	p.left = Vector3(-0.27, 0.06, -0.05).lerp(Vector3(-0.22, -0.32, -0.4), down)
+	p.right = Vector3(0.27, 0.1, -0.15).lerp(Vector3(0.28, 0.0, -0.35), down)
+	p.coat = 0.3 * down
+	p.rate = 22.0
+
+
+## Mains sur le rebord (`ledge`, repère du modèle), ramenées dans le repère
+## du torse de la pose `p`.
+func _ledge_hands(p: Pose) -> Array[Vector3]:
+	var to_torso := _torso_transform(p).affine_inverse()
+	return [to_torso * (ledge + Vector3(-0.2, 0.0, -0.03)), to_torso * (ledge + Vector3(0.2, 0.0, -0.03))]
+
+
+# --- Application -----------------------------------------------------------
+
+func _apply(p: Pose, delta: float) -> void:
+	var w := 1.0 - exp(-p.rate * delta)
+	if p.direct_pitch:
+		_pitch = p.pitch
+	else:
+		_pitch = lerp_angle(_pitch, p.pitch, w)
+	var center := Vector3(0.0, p.pivot_y, 0.0)
+	_body.rotation = Vector3(_pitch, 0.0, 0.0)
+	var body_target := p.body_pos + center - Basis(Vector3.RIGHT, _pitch) * center
+	_body.position = body_target if p.direct_pitch else _body.position.lerp(body_target, w)
+	_hips.position.y = lerpf(_hips.position.y, p.hips_y, w)
+	_leg_l.rotation.x = lerp_angle(_leg_l.rotation.x, p.thigh.x, w)
+	_leg_r.rotation.x = lerp_angle(_leg_r.rotation.x, p.thigh.y, w)
+	_leg_l.rotation.z = lerp_angle(_leg_l.rotation.z, p.spread.x, w)
+	_leg_r.rotation.z = lerp_angle(_leg_r.rotation.z, p.spread.y, w)
+	_knee_l.rotation.x = lerp_angle(_knee_l.rotation.x, p.knee.x, w)
+	_knee_r.rotation.x = lerp_angle(_knee_r.rotation.x, p.knee.y, w)
+	_level_feet()
+	_torso.rotation = _torso.rotation.lerp(Vector3(p.lean, p.twist, p.side), w)
+	_head.rotation.x = lerp_angle(_head.rotation.x, p.head.x, w)
+	_head.rotation.y = lerp_angle(_head.rotation.y, p.head.y, w)
+
+	var arms := _solve_arms(p.left, p.right, p.pole)
+	var arm_w := 1.0 - exp(-maxf(p.rate, 20.0) * delta)
+	for i in _arm_joints.size():
+		_arm_joints[i].quaternion = _arm_joints[i].quaternion.slerp(arms[i], arm_w)
+
+	# Pans du manteau : ceux de devant suivent les cuisses vers l'avant, ceux
+	# de derrière vers l'arrière, ceux des flancs à mi-chemin ; ils se
+	# soulèvent en chute.
+	var thighs := [_leg_l.rotation.x, _leg_r.rotation.x]
+	for i in _flaps.size():
+		var thigh: float = thighs[i % 2]
+		var goal: float
+		if i < 2:
+			goal = maxf(thigh, 0.0) * 0.9 + 0.6 * p.coat + 0.04
+		elif i < 4:
+			goal = minf(thigh, 0.0) * 0.9 - 0.8 * p.coat - 0.06 - 0.12 * move_ratio
+		else:
+			goal = thigh * 0.55 - 0.35 * p.coat - 0.1 * move_ratio
+		_flaps[i].rotation.x = lerp_angle(_flaps[i].rotation.x, goal, 1.0 - exp(-8.0 * delta))
+
+	# Croc : dans la main droite, ou rangé dans le dos quand les mains servent.
+	_sheath = move_toward(_sheath, p.sheath, delta / SHEATH_TIME)
+	_sword_tilt = lerpf(_sword_tilt, p.sword_tilt, w)
+	var shoulder := _arm_joints[2]
+	var elbow := _arm_joints[3]
+	var in_hand := shoulder.transform * elbow.transform * Transform3D(Basis(Vector3.RIGHT, _sword_tilt), Vector3(0.0, -FOREARM_LENGTH - 0.04, 0.0))
+	_sword.transform = in_hand.interpolate_with(sword_back, smoothstep(0.0, 1.0, _sheath))
+
+
+## Repère du torse (dans celui du modèle) pour la pose `p`.
+func _torso_transform(p: Pose) -> Transform3D:
+	var center := Vector3(0.0, p.pivot_y, 0.0)
+	var body_basis := Basis(Vector3.RIGHT, p.pitch)
+	var body := Transform3D(body_basis, p.body_pos + center - body_basis * center)
+	return body * Transform3D(Basis.IDENTITY, Vector3(0.0, p.hips_y, 0.0)) * Transform3D(Basis.from_euler(Vector3(p.lean, p.twist, p.side)), Vector3.ZERO)
+
+
+## Bruit de pas à chaque pied posé (deux par cycle).
+func _play_steps(ratio: float) -> void:
+	var step := floori(_phase / PI)
+	if step == _last_step:
+		return
+	_last_step = step
+	if ratio < 0.3 or not is_inside_tree():
+		return
+	Sfx.play_at(&"step", global_position, -14.0, 0.12)
+
+
+# --- Outils repris de SoldierModel ------------------------------------------
+
+## Angle de flexion des cuisses (genoux à deux fois cet angle) qui abaisse le
+## bassin de `dip` sans décoller les pieds du sol.
+static func _knee_bend(dip: float) -> float:
+	return acos(clampf((THIGH_LENGTH + SHIN_LENGTH - dip) / (THIGH_LENGTH + SHIN_LENGTH), -1.0, 1.0))
+
+
+## Valeur adoucie d'une piste `values` aux instants `times` (0..1).
+static func _keys(times: Array[float], values: Array[float], t: float) -> float:
+	if t <= times[0]:
+		return values[0]
+	for i in range(1, times.size()):
+		if t <= times[i]:
+			var weight := smoothstep(0.0, 1.0, (t - times[i - 1]) / (times[i] - times[i - 1]))
+			return lerpf(values[i - 1], values[i], weight)
+	return values[values.size() - 1]
+
+
+## IK des pieds : la cheville garde la semelle parallèle au bassin.
+func _level_feet() -> void:
+	_ankle_l.rotation.x = clampf(-(_leg_l.rotation.x + _knee_l.rotation.x), ANKLE_MIN, ANKLE_MAX)
+	_ankle_r.rotation.x = clampf(-(_leg_r.rotation.x + _knee_r.rotation.x), ANKLE_MIN, ANKLE_MAX)
+
+
+func _shoulder_position(side: float) -> Vector3:
+	return Vector3(0.23 * side, 0.5, 0.0)
+
+
+## Rotations [épaule gauche, coude gauche, épaule droite, coude droit] qui
+## amènent les mains aux positions données (repère du torse). IK à deux os.
+func _solve_arms(left_hand: Vector3, right_hand: Vector3, pole_hint: Vector3 = ARM_POLE) -> Array[Quaternion]:
+	var pose: Array[Quaternion] = []
+	for side: float in [-1.0, 1.0]:
+		var shoulder := _shoulder_position(side)
+		var to_hand := (left_hand if side < 0.0 else right_hand) - shoulder
+		var reach := clampf(to_hand.length(), 0.05, UPPER_ARM_LENGTH + FOREARM_LENGTH - 0.01)
+		var dir := to_hand.normalized() if to_hand.length_squared() > 0.0001 else Vector3.DOWN
+		var hand := shoulder + dir * reach
+		var along := (UPPER_ARM_LENGTH * UPPER_ARM_LENGTH - FOREARM_LENGTH * FOREARM_LENGTH + reach * reach) / (2.0 * reach)
+		var height := sqrt(maxf(UPPER_ARM_LENGTH * UPPER_ARM_LENGTH - along * along, 0.0))
+		var pole := Vector3(pole_hint.x * side, pole_hint.y, pole_hint.z)
+		pole = pole - dir * pole.dot(dir)
+		pole = pole.normalized() if pole.length_squared() > 0.0001 else Vector3.BACK
+		var elbow := shoulder + dir * along + pole * height
+		var upper := _basis_pointing_down(elbow - shoulder)
+		var lower := _basis_pointing_down(hand - elbow)
+		pose.append(upper.get_rotation_quaternion())
+		pose.append((upper.inverse() * lower).get_rotation_quaternion())
+	return pose
+
+
+## Base orthonormée dont l'axe -Y suit `direction`.
+static func _basis_pointing_down(direction: Vector3) -> Basis:
+	var y := -direction.normalized()
+	var x := y.cross(Vector3.BACK)
+	if x.length_squared() < 0.0001:
+		x = Vector3.RIGHT
+	x = x.normalized()
+	return Basis(x, y, x.cross(y))
+
+
+# --- Construction ----------------------------------------------------------
+
+func _build_legs() -> void:
+	for side: float in [-1.0, 1.0]:
+		var leg := _pivot(_hips, Vector3(0.11 * side, 0.0, 0.0), "LegL" if side < 0.0 else "LegR")
+		_box(leg, Vector3(0.16, THIGH_LENGTH, 0.18), Vector3(0.0, -0.22, 0.0), _m_leather)
+		# Sangles de cuir autour de la cuisse.
+		for i in 2:
+			_box(leg, Vector3(0.17, 0.03, 0.19), Vector3(0.0, -0.12 - 0.16 * i, 0.0), _m_coat)
+		var knee := _pivot(leg, Vector3(0.0, -THIGH_LENGTH, 0.0), "Knee")
+		_box(knee, Vector3(0.14, SHIN_LENGTH, 0.16), Vector3(0.0, -0.2, 0.0), _m_bandage)
+		# Bandes tachées de sang et genouillère de fer.
+		_box(knee, Vector3(0.145, 0.035, 0.165), Vector3(0.0, -0.13, 0.0), _m_blood)
+		_box(knee, Vector3(0.15, 0.12, 0.07), Vector3(0.0, -0.02, -0.085), _m_iron)
+		var ankle := _pivot(knee, Vector3(0.0, -SHIN_LENGTH, 0.0), "Ankle")
+		# Pied enveloppé de bandes, semelle de cuir.
+		_box(ankle, Vector3(0.13, 0.12, 0.16), Vector3(0.0, 0.03, 0.0), _m_bandage)
+		_box(ankle, Vector3(0.13, 0.06, 0.27), Vector3(0.0, -0.05, -0.05), _m_leather)
+		if side < 0.0:
+			_leg_l = leg
+			_knee_l = knee
+			_ankle_l = ankle
+		else:
+			_leg_r = leg
+			_knee_r = knee
+			_ankle_r = ankle
+
+
+## Manteau en lambeaux : pans articulés aux hanches, aux bords déchiquetés.
+## Devant et derrière (vus de face) et sur les flancs (vus de profil, la vue
+## du jeu) ; chacun suit la cuisse de son côté.
+func _build_coat() -> void:
+	var lengths := [0.78, 0.7, 0.86, 0.8, 0.82, 0.76]
+	for i in 6:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var at: Vector3
+		var size: Vector3
+		if i < 4:
+			at = Vector3(0.1 * side, 0.06, -0.12 if i < 2 else 0.12)
+			size = Vector3(0.21, 0.0, 0.025)
+		else:
+			at = Vector3(0.19 * side, 0.06, 0.02)
+			size = Vector3(0.025, 0.0, 0.28)
+		var flap := _pivot(_hips, at, "Flap%d" % i)
+		var length: float = lengths[i]
+		size.y = length
+		_box(flap, size, Vector3(0.0, -length * 0.5, 0.0), _m_coat)
+		# Lambeaux du bas, de longueurs inégales.
+		for j in 3:
+			var shred := 0.06 + 0.07 * float((i + j * 2) % 3)
+			var offset := -0.07 + 0.07 * j
+			var piece := Vector3(0.06, shred, 0.02) if i < 4 else Vector3(0.02, shred, 0.08)
+			var piece_at := Vector3(offset, -length - shred * 0.5, 0.0) if i < 4 else Vector3(0.0, -length - shred * 0.5, offset * 1.3)
+			_box(flap, piece, piece_at, _m_coat)
+		_flaps.append(flap)
+
+
+func _build_torso() -> void:
+	_torso = _pivot(_hips, Vector3.ZERO, "Torso")
+	# Bassin, ceinture et boucle de laiton.
+	_box(_torso, Vector3(0.36, 0.16, 0.22), Vector3(0.0, 0.03, 0.0), _m_leather)
+	_box(_torso, Vector3(0.38, 0.06, 0.24), Vector3(0.0, 0.1, 0.0), _m_coat)
+	var buckle := _box(_torso, Vector3(0.06, 0.06, 0.02), Vector3(0.0, 0.1, -0.125), _m_brass)
+	buckle.rotation.z = PI / 4.0
+	# Buste sous le manteau, épaules couvertes d'un camail.
+	_box(_torso, Vector3(0.36, 0.44, 0.22), Vector3(0.0, 0.33, 0.0), _m_coat)
+	_box(_torso, Vector3(0.5, 0.12, 0.3), Vector3(0.0, 0.5, 0.0), _m_coat)
+	_box(_torso, Vector3(0.42, 0.1, 0.27), Vector3(0.0, 0.42, 0.0), _m_coat)
+	# Capuche rabattue dans le dos.
+	var hood := _sphere(_torso, 0.15, Vector3(0.0, 0.56, 0.13), _m_coat)
+	hood.scale = Vector3(1.1, 0.7, 0.8)
+	# Chaîne en bandoulière, de l'épaule gauche à la hanche droite.
+	_chain(_torso, Vector3(-0.2, 0.55, -0.12), Vector3(0.18, 0.08, -0.12), 9)
+	_chain(_torso, Vector3(-0.2, 0.55, 0.12), Vector3(0.18, 0.08, 0.12), 9)
+	# Cadenas de laiton sur le cœur, rivé à la chaîne.
+	var lock := _box(_torso, Vector3(0.07, 0.07, 0.03), Vector3(0.0, 0.33, -0.14), _m_brass)
+	lock.rotation.z = PI / 4.0
+	_box(_torso, Vector3(0.015, 0.015, 0.01), Vector3(0.0, 0.33, -0.158), _m_iron)
+
+
+## Tête dans une cage de fer verrouillée : barreaux verticaux, deux cerclages,
+## calotte, cadenas sur la face ; lueur des yeux à l'intérieur.
+func _build_head() -> void:
+	_head = _pivot(_torso, Vector3(0.0, 0.56, 0.0), "Head")
+	_cylinder(_head, 0.055, 0.1, Vector3(0.0, 0.03, 0.0), _m_skin)
+	var skull := _sphere(_head, 0.105, Vector3(0.0, 0.17, 0.0), _m_skin)
+	skull.scale = Vector3(0.95, 1.12, 1.02)
+	# Bandeau de lin sur la bouche.
+	_box(_head, Vector3(0.2, 0.05, 0.2), Vector3(0.0, 0.11, -0.01), _m_bandage)
+	for side: float in [-1.0, 1.0]:
+		var eye := _sphere(_head, 0.016, Vector3(0.038 * side, 0.19, -0.095), _m_eye)
+		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bars := 12
+	for i in bars:
+		var angle := TAU * float(i) / bars
+		var bar := _cylinder(_head, 0.008, 0.3, Vector3(sin(angle) * 0.14, 0.18, cos(angle) * 0.14), _m_iron)
+		bar.rotation.x = 0.0
+	for y: float in [0.06, 0.3]:
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.13
+		ring.outer_radius = 0.152
+		ring.rings = 24
+		ring.ring_segments = 6
+		_mesh(_head, ring, Vector3(0.0, y, 0.0), _m_iron)
+	# Calotte bombée et anneau de suspension.
+	var dome := SphereMesh.new()
+	dome.radius = 0.145
+	dome.height = 0.09
+	dome.is_hemisphere = true
+	dome.radial_segments = 12
+	dome.rings = 4
+	_mesh(_head, dome, Vector3(0.0, 0.32, 0.0), _m_iron)
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 0.025
+	hoop.outer_radius = 0.037
+	var top_ring := _mesh(_head, hoop, Vector3(0.0, 0.39, 0.0), _m_iron)
+	top_ring.rotation.x = PI / 2.0
+	# Cadenas sur la face de la cage.
+	_box(_head, Vector3(0.06, 0.055, 0.025), Vector3(0.0, 0.03, -0.165), _m_brass)
+	var shackle := TorusMesh.new()
+	shackle.inner_radius = 0.016
+	shackle.outer_radius = 0.024
+	var loop := _mesh(_head, shackle, Vector3(0.0, 0.065, -0.165), _m_iron)
+	loop.rotation.x = PI / 2.0
+
+
+## Bras articulé : pivot d'épaule → bras → pivot de coude → avant-bras et main.
+## Au repos (rotations nulles), le bras pend vers le bas.
+func _build_arm(side: float) -> void:
+	var shoulder := _pivot(_torso, _shoulder_position(side), "ShoulderL" if side < 0.0 else "ShoulderR")
+	_sphere(shoulder, 0.08, Vector3.ZERO, _m_coat)
+	_box(shoulder, Vector3(0.12, UPPER_ARM_LENGTH, 0.13), Vector3(0.0, -UPPER_ARM_LENGTH * 0.5, 0.0), _m_coat)
+	# Spalière de fer à clous (épaule droite seulement : asymétrie).
+	if side > 0.0:
+		var plate := _box(shoulder, Vector3(0.16, 0.05, 0.17), Vector3(0.02, 0.05, 0.0), _m_iron)
+		plate.rotation.z = -0.35
+		for i in 3:
+			var spike := CylinderMesh.new()
+			spike.top_radius = 0.0
+			spike.bottom_radius = 0.014
+			spike.height = 0.07
+			spike.radial_segments = 6
+			var stud := _mesh(shoulder, spike, Vector3(0.0 + 0.05 * i, 0.1 - 0.015 * i, -0.04 + 0.04 * i), _m_iron)
+			stud.rotation.z = -0.35
+	var elbow := _pivot(shoulder, Vector3(0.0, -UPPER_ARM_LENGTH, 0.0), "Elbow")
+	_sphere(elbow, 0.06, Vector3.ZERO, _m_coat)
+	# Avant-bras bandé, bracelet de fer et anneau de chaîne rivé.
+	_box(elbow, Vector3(0.09, FOREARM_LENGTH, 0.1), Vector3(0.0, -FOREARM_LENGTH * 0.5, 0.0), _m_bandage)
+	_box(elbow, Vector3(0.105, 0.06, 0.115), Vector3(0.0, -FOREARM_LENGTH + 0.05, 0.0), _m_iron)
+	_box(elbow, Vector3(0.092, 0.025, 0.102), Vector3(0.0, -0.1, 0.0), _m_blood)
+	var link := TorusMesh.new()
+	link.inner_radius = 0.022
+	link.outer_radius = 0.034
+	var ring := _mesh(elbow, link, Vector3(0.06 * side, -FOREARM_LENGTH + 0.05, 0.0), _m_iron)
+	ring.rotation.z = PI / 2.0
+	# Main.
+	_box(elbow, Vector3(0.075, 0.09, 0.09), Vector3(0.0, -FOREARM_LENGTH - 0.045, 0.0), _m_skin)
+	_arm_joints.append(shoulder)
+	_arm_joints.append(elbow)
+
+
+## Le Croc : poignée gainée de cuir, garde de laiton en losange, longue lame
+## qui se recourbe en crochet de boucher. La lame suit l'axe -Y du pivot.
+func _build_sword() -> void:
+	_sword = _pivot(_torso, Vector3.ZERO, "Croc")
+	var grip := _cylinder(_sword, 0.018, 0.2, Vector3(0.0, 0.04, 0.0), _m_leather)
+	grip.rotation.x = 0.0
+	_sphere(_sword, 0.03, Vector3(0.0, 0.15, 0.0), _m_brass)
+	var guard := _box(_sword, Vector3(0.14, 0.03, 0.03), Vector3(0.0, -0.07, 0.0), _m_brass)
+	guard.rotation.y = 0.0
+	var diamond := _box(_sword, Vector3(0.05, 0.05, 0.035), Vector3(0.0, -0.07, 0.0), _m_brass)
+	diamond.rotation.z = PI / 4.0
+	# Lame droite, puis courbe et pointe en crochet (vers l'avant, -Z).
+	# Vue de profil, la caméra voit le plan YZ du modèle : la lame est large
+	# en Z (plat visible) et fine en X.
+	_box(_sword, Vector3(0.014, 0.8, 0.085), Vector3(0.0, -0.49, 0.0), _m_blade)
+	var segments := [[-0.92, -0.02, 0.4], [-1.02, -0.08, 0.9], [-1.08, -0.17, 1.4], [-1.07, -0.26, 1.9]]
+	for seg: Array in segments:
+		var piece := _box(_sword, Vector3(0.014, 0.14, 0.075), Vector3(0.0, seg[0], seg[1]), _m_blade)
+		piece.rotation.x = seg[2]
+	# Rainure de sang le long de la lame.
+	_box(_sword, Vector3(0.016, 0.62, 0.016), Vector3(0.0, -0.46, 0.02), _m_blood)
+
+
+## Chaîne de maillons alternés entre deux points (repère de `parent`).
+func _chain(parent: Node3D, from: Vector3, to: Vector3, links: int) -> void:
+	var link := TorusMesh.new()
+	link.inner_radius = 0.018
+	link.outer_radius = 0.03
+	link.rings = 10
+	link.ring_segments = 5
+	var dir := (to - from).normalized()
+	for i in links:
+		var at := from.lerp(to, (float(i) + 0.5) / links)
+		var m := _mesh(parent, link, at, _m_iron)
+		# Anneau le long de la chaîne, un sur deux tourné d'un quart de tour.
+		var basis := Basis.looking_at(dir, Vector3.FORWARD if absf(dir.dot(Vector3.UP)) > 0.99 else Vector3.UP)
+		m.basis = (basis * Basis(Vector3.BACK, PI / 2.0 * (i % 2))).scaled_local(Vector3(1.0, 1.0, 1.3))
+
+
+# --- Primitives (reprises de SoldierModel) ----------------------------------
+
+func _mat(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = metallic
+	return material
+
+
+func _pivot(parent: Node3D, at: Vector3, node_name: String) -> Node3D:
+	var node := Node3D.new()
+	node.name = node_name
+	node.position = at
+	parent.add_child(node)
+	return node
+
+
+func _mesh(parent: Node3D, mesh: Mesh, at: Vector3, material: Material) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = at
+	instance.material_override = material
+	instance.layers = render_layers
+	parent.add_child(instance)
+	return instance
+
+
+func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return _mesh(parent, mesh, at, material)
+
+
+func _sphere(parent: Node3D, radius: float, at: Vector3, material: Material) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 16
+	mesh.rings = 8
+	return _mesh(parent, mesh, at, material)
+
+
+func _cylinder(parent: Node3D, radius: float, height: float, at: Vector3, material: Material) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 10
+	return _mesh(parent, mesh, at, material)
