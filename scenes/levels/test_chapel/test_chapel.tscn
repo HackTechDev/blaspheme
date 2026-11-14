@@ -22,4 +22,4 @@ offset_right = 900.0
 offset_bottom = 60.0
 theme_override_colors/font_color = Color(0.75, 0.7, 0.62, 0.8)
 theme_override_font_sizes/font_size = 18
-text = "Q/D ou ←/→ : courir   Espace : sauter (tenir = plus haut)   Maj : roulade   Z/↑ : se hisser   S/↓ : lâcher   S + Espace : traverser   Échap : quitter"
+text = "Q/D ou ←/→ : courir   Espace : sauter (tenir = plus haut)   Maj : roulade   Z/↑ : se hisser   S/↓ : descendre au rebord, puis lâcher   S + Espace : traverser   Échap : quitter"

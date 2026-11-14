@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Descendre d'un mur (2026-11-14)
+
+- Debout au bord d'un mur, bas : le héros s'accroupit et se laisse descendre jusqu'à pendre au rebord ; bas à nouveau pour lâcher.
+- 7 tests ; mode « descend » de l'outil de captures.
+
 ## Demi-tour face caméra (2026-11-14)
 
 - Demi-tour en deux quarts de tour adoucis avec une courte pause face à la caméra : le visage du héros se voit nettement (0,35 s en tout).

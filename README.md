@@ -21,6 +21,7 @@ godot --path . tools/screenshots.tscn -- /tmp/captures   # captures d'écran de 
 | Sauter (tenir = plus haut) | Espace, K | A |
 | Roulade (esquive) | Maj gauche, L | B |
 | Se hisser sur un rebord | Z, ↑ (ou saut) | Haut |
+| Se laisser pendre au bord d'un mur (debout au bord) | S, ↓ | Bas |
 | Lâcher un rebord | S, ↓ | Bas |
 | Traverser une plateforme vers le bas | S + Espace | Bas + A |
 | Quitter | Échap | Select |

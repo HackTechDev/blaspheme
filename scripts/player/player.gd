@@ -10,6 +10,8 @@ signal jumped
 signal landed(heavy: bool)
 signal ledge_grabbed
 signal ledge_climbed
+## Le héros s'est laissé descendre du haut d'un mur jusqu'à y pendre.
+signal ledge_descended
 signal rolled
 
 enum State { GROUND, AIR, HANG, CLIMB, ROLL, RECOVER }
@@ -31,6 +33,9 @@ const HALF_TURN_TIME := 0.14
 const FRONT_HOLD := 0.07
 ## Lissage du signal d'accélération transmis au modèle (1/s).
 const ACCEL_SMOOTHING := 10.0
+## Distance maximale au bord (depuis le centre des pieds) pour se laisser
+## pendre en appuyant sur bas.
+const EDGE_REACH := 0.7
 ## Seuil du stick pour une direction franche.
 const DEADZONE := 0.2
 
@@ -56,7 +61,11 @@ var _roll_t := 0.0
 var _roll_dir := 1.0
 var _recover_t := 0.0
 var _climb_t := 0.0
+## Escalade : position suspendue et position debout sur le dessus. En
+## descente (`_climb_down`), le trajet est parcouru à l'envers.
 var _climb_from := Vector3.ZERO
+var _climb_stand := Vector3.ZERO
+var _climb_down := false
 var _ledge_top := 0.0
 var _ledge_wall := 0.0
 var _platforms_solid := true
@@ -121,7 +130,7 @@ func _physics_process(delta: float) -> void:
 
 	match state:
 		State.GROUND, State.AIR:
-			_update_move(delta, dodge_pressed)
+			_update_move(delta, dodge_pressed, down_pressed)
 		State.HANG:
 			_update_hang(up_pressed or jump_pressed, down_pressed)
 		State.CLIMB:
@@ -160,7 +169,7 @@ func teleport(at: Vector3, face: float = 1.0) -> void:
 
 # --- Course et saut --------------------------------------------------------
 
-func _update_move(delta: float, dodge_pressed: bool) -> void:
+func _update_move(delta: float, dodge_pressed: bool, down_pressed: bool) -> void:
 	var on_floor := is_on_floor()
 	var input_x := controls.move.x if absf(controls.move.x) > DEADZONE else 0.0
 	if input_x != 0.0:
@@ -175,6 +184,14 @@ func _update_move(delta: float, dodge_pressed: bool) -> void:
 	else:
 		accel = stats.air_accel if target != 0.0 else stats.air_decel
 	velocity.x = move_toward(velocity.x, target, accel * delta)
+
+	# Bas au bord d'un mur : s'accroupir et se laisser pendre au rebord. Bas
+	# avec saut reste « traverser la plateforme ».
+	if on_floor and down_pressed and not controls.jump:
+		var below := find_ledge_below()
+		if not below.is_empty():
+			_start_climb_down(below)
+			return
 
 	if on_floor and dodge_pressed and _roll_cooldown <= 0.0:
 		_start_roll(input_x)
@@ -313,12 +330,72 @@ func find_ledge(dir: float) -> Dictionary:
 	return {"top": top, "wall_x": wall_x}
 
 
+## Avancement de la pose d'escalade (0 = suspendu, 1 = debout sur le
+## dessus) : croissant en montée, décroissant en descente.
+func _climb_progress() -> float:
+	var t := minf(_climb_t, 1.0)
+	return 1.0 - t if _climb_down else t
+
+
+## Cherche un bord de mur sous les pieds du héros, à moins de `EDGE_REACH`
+## derrière lui puis devant lui (après s'être hissé, le vide est derrière).
+## Renvoie `{top, wall_x, dir}` (`dir` : côté du vide) ou un dictionnaire
+## vide. Il faut de la place pour pendre de l'autre côté du bord : une simple
+## marche ne compte pas.
+func find_ledge_below() -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var feet := global_position
+	var mask := MASK_WORLD | MASK_PLATFORMS
+	for dir: float in [-facing, facing]:
+		var k := 0.0
+		var top := NAN
+		while k <= EDGE_REACH:
+			var at := feet.x + dir * k
+			var probe := PhysicsRayQueryParameters3D.create(Vector3(at, feet.y + 0.1, 0.0), Vector3(at, feet.y - 0.3, 0.0), mask, [get_rid()])
+			var hit := space.intersect_ray(probe)
+			if hit.is_empty():
+				break
+			top = hit.position.y
+			k += 0.05
+		if k > EDGE_REACH or is_nan(top):
+			continue
+		# Face verticale du bord, cherchée depuis le vide.
+		var face := PhysicsRayQueryParameters3D.create(Vector3(feet.x + dir * (k + 0.4), top - 0.08, 0.0), Vector3(feet.x, top - 0.08, 0.0), mask, [get_rid()])
+		var wall_hit := space.intersect_ray(face)
+		if wall_hit.is_empty() or wall_hit.normal.x * dir < 0.9:
+			continue
+		var wall_x: float = wall_hit.position.x
+		if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.02), top - HANG_HEIGHT, 0.0)):
+			continue
+		return {"top": top, "wall_x": wall_x, "dir": dir}
+	return {}
+
+
+## Descente vers le rebord : le héros se tourne vers le mur, s'accroupit au
+## bord, puis se laisse glisser jusqu'à pendre (l'escalade à l'envers).
+func _start_climb_down(ledge: Dictionary) -> void:
+	var dir: float = ledge.dir
+	state = State.CLIMB
+	_climb_down = true
+	_climb_t = 0.0
+	_ledge_top = ledge.top
+	_ledge_wall = ledge.wall_x
+	facing = -dir
+	_climb_stand = global_position
+	_climb_from = Vector3(_ledge_wall + dir * (RADIUS + 0.02), _ledge_top - HANG_HEIGHT, 0.0)
+	velocity = Vector3.ZERO
+	_jumping = false
+	Sfx.play_at(&"climb", global_position, -10.0)
+
+
 func _update_hang(climb_pressed: bool, drop_pressed: bool) -> void:
 	velocity = Vector3.ZERO
 	if climb_pressed:
 		state = State.CLIMB
 		_climb_t = 0.0
+		_climb_down = false
 		_climb_from = global_position
+		_climb_stand = Vector3(_ledge_wall + facing * (RADIUS + 0.15), _ledge_top, 0.0)
 		_jump_buffer = 0.0
 		Sfx.play_at(&"climb", global_position + Vector3.UP * HANG_HEIGHT, -8.0)
 	elif drop_pressed:
@@ -331,13 +408,18 @@ func _update_hang(climb_pressed: bool, drop_pressed: bool) -> void:
 ## `find_ledge`).
 func _update_climb(delta: float) -> void:
 	_climb_t += delta / stats.climb_time
-	var t := minf(_climb_t, 1.0)
-	var stand := Vector3(_ledge_wall + facing * (RADIUS + 0.15), _ledge_top, 0.0)
+	var t := _climb_progress()
 	var rise := smoothstep(0.0, 0.62, t)
 	var forward := smoothstep(0.45, 1.0, t)
-	global_position = Vector3(lerpf(_climb_from.x, stand.x, forward), lerpf(_climb_from.y, stand.y, rise), 0.0)
+	global_position = Vector3(lerpf(_climb_from.x, _climb_stand.x, forward), lerpf(_climb_from.y, _climb_stand.y, rise), 0.0)
 	velocity = Vector3.ZERO
-	if _climb_t >= 1.0:
+	if _climb_t >= 1.0 and _climb_down:
+		_climb_down = false
+		state = State.HANG
+		global_position = _climb_from
+		Sfx.play_at(&"grab", global_position + Vector3.UP * HANG_HEIGHT, -10.0)
+		ledge_descended.emit()
+	elif _climb_t >= 1.0:
 		state = State.GROUND
 		_coyote = stats.coyote_time
 		# Posé sur le dessus : rien à traverser, le rebord peut être une plateforme.
@@ -461,7 +543,7 @@ func _update_model(delta: float) -> void:
 	_model.airborne = state == State.AIR
 	_model.vertical_speed = velocity.y
 	_model.hanging = state == State.HANG
-	_model.climb_progress = minf(_climb_t, 1.0) if state == State.CLIMB else -1.0
+	_model.climb_progress = _climb_progress() if state == State.CLIMB else -1.0
 	_model.roll_progress = fposmod(_roll_t / stats.roll_time, 1.0) if state == State.ROLL else -1.0
 	_model.recover_progress = _recover_t / stats.recovery_time if state == State.RECOVER else -1.0
 	if state == State.HANG or state == State.CLIMB:

@@ -1,12 +1,14 @@
 extends Node
 ## Captures d'écran de la salle d'essai pour vérifier le rendu.
 ## godot --path . tools/screenshots.tscn -- <dossier de sortie> [turn]
-## Avec « turn » : suite d'images d'un demi-tour en pleine course.
+## Avec « turn » : suite d'images d'un demi-tour en pleine course ; avec
+## « descend » : descente du haut d'un mur jusqu'à pendre au rebord.
 
 var level: TestChapel
 var out_dir := "user://screenshots"
 var frame := 0
 var turn_mode := false
+var descend_mode := false
 
 
 func _ready() -> void:
@@ -14,6 +16,7 @@ func _ready() -> void:
 	if not args.is_empty():
 		out_dir = args[0]
 	turn_mode = args.size() > 1 and args[1] == "turn"
+	descend_mode = args.size() > 1 and args[1] == "descend"
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
 	add_child(level)
@@ -25,6 +28,9 @@ func _physics_process(_delta: float) -> void:
 	frame += 1
 	if turn_mode:
 		_turn_sequence()
+		return
+	if descend_mode:
+		_descend_sequence()
 		return
 	var p := level.player
 	var c := p.controls
@@ -118,4 +124,25 @@ func _turn_sequence() -> void:
 	if frame >= 78 and frame <= 106 and frame % 2 == 0:
 		_shot("turn_%03d" % frame)
 	if frame == 110:
+		get_tree().quit()
+
+
+## Gros plan : debout au bord du haut rebord, dos au vide ; bas à l'image
+## 40, une capture toutes les 4 images.
+func _descend_sequence() -> void:
+	var p := level.player
+	if frame == 2:
+		level.camera.distance = 5.0
+		level.camera.elevation = 0.4
+		level.camera.height = 0.2
+		level.camera.look_ahead = 0.0
+		p.teleport(Vector3(15.45, 3.6, 0.0), 1.0)
+		level.camera.snap()
+	if frame == 40:
+		p.controls.move.y = -1.0
+	if frame == 42:
+		p.controls.move.y = 0.0
+	if frame >= 38 and frame <= 94 and frame % 4 == 2:
+		_shot("descend_%03d" % frame)
+	if frame == 96:
 		get_tree().quit()
