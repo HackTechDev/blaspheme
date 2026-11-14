@@ -9,6 +9,7 @@ Voir `CAHIER_DES_CHARGES.md` pour la vision, l'univers et les jalons, `DECISIONS
 godot --path .                                   # salle d'essai (chapelle)
 godot --headless --path . --quit-after 120       # vérification sans affichage
 godot --path . tools/screenshots.tscn -- /tmp/captures   # captures d'écran de la salle d'essai
+godot --path . tools/screenshots.tscn -- /tmp/captures pixel   # comparaison rendu normal / pixel-art
 ```
 
 (`godot` = exécutable Godot 4.7.x, par défaut `~/JEUX/GODOT/Godot_v4.7.2-stable_linux.x86_64`.)
@@ -30,7 +31,7 @@ godot --path . tools/screenshots.tscn -- /tmp/captures   # captures d'écran de 
 | Traverser une plateforme vers le bas | S + Espace | Bas + A |
 | Quitter (avec confirmation) | Échap, bouton « Quitter » | Select |
 
-Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale).
+Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale) ; le bouton « Rendu » essaie un rendu pixel-art (normal, puis pixel 540, 360, 270, 180, 135 et 90 : hauteur de l'image en pixels, plus elle est petite plus les pixels sont gros).
 
 Les touches sont définies par position physique : sur un clavier QWERTY, ZQSD devient WASD.
 

@@ -90,6 +90,13 @@ const RECOVER_LEAN: Array[float] = [-0.3, -0.6, -0.4, -0.1]
 ## Calques de rendu des maillages : le calque 2 reçoit la lumière propre au
 ## héros (`CharacterLight`, qui n'éclaire que lui).
 @export_flags_3d_render var render_layers: int = 0b11
+## Cadence des poses (images par seconde) : 0 = chaque image ; sinon la pose
+## est tenue entre deux pas, comme une animation image par image (rendu
+## pixel-art). Le déplacement du héros reste fluide.
+var animation_fps: float = 0.0
+## Valeur écrite dans le tampon de pochoir par les maillages du héros.
+const STENCIL_REF := 1
+var _held := 0.0
 
 ## Vitesse au sol, de 0 (arrêt) à 1 (course).
 var move_ratio: float = 0.0
@@ -185,6 +192,7 @@ class Pose:
 
 
 func _ready() -> void:
+	add_to_group(&"captive_model")
 	_m_coat = _mat(coat_color, 0.9)
 	_m_leather = _mat(leather_color, 0.6)
 	_m_skin = _mat(skin_color, 0.75)
@@ -213,7 +221,14 @@ func _ready() -> void:
 		_arm_joints[i].quaternion = arms[i]
 
 
-func _process(delta: float) -> void:
+func _process(frame_delta: float) -> void:
+	var delta := frame_delta
+	if animation_fps > 0.0:
+		_held += frame_delta
+		if _held < 1.0 / animation_fps:
+			return
+		delta = _held
+		_held = 0.0
 	_time += delta
 	_land_kick = maxf(_land_kick - delta * 4.0, 0.0)
 	var pose := Pose.new()
@@ -810,6 +825,12 @@ func _mat(color: Color, roughness: float, metallic: float = 0.0) -> StandardMate
 	material.albedo_color = color
 	material.roughness = roughness
 	material.metallic = metallic
+	# Marque les pixels où le héros est visible (pochoir = 1) : le contour du
+	# rendu pixel-art ne suit que ces pixels, pas les parties cachées.
+	material.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+	material.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+	material.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+	material.stencil_reference = STENCIL_REF
 	return material
 
 

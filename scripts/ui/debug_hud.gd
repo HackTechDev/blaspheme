@@ -2,17 +2,20 @@ class_name DebugHud
 extends CanvasLayer
 ## Interface de mise au point : aide des commandes, état du héros (allure,
 ## Croc), bouton « Lumière » (fait défiler les niveaux d'éclairage de la
-## salle) et bouton « Quitter » (avec confirmation, aussi sur Échap).
+## salle), bouton « Rendu » (normal ou pixel-art, voir `PixelRenderer`) et
+## bouton « Quitter » (avec confirmation, aussi sur Échap).
 ##
 ## Les boutons ne prennent pas le focus : Espace et les flèches restent au
 ## héros.
 
 var light_button: Button
+var render_button: Button
 var quit_button: Button
 var quit_dialog: ConfirmDialog
 var status_label: Label
 var _room: Room
 var _player: Player
+var _pixel: PixelRenderer
 
 
 func _ready() -> void:
@@ -20,10 +23,11 @@ func _ready() -> void:
 	_room = get_parent() as Room
 	if _room != null:
 		_player = _room.get_node_or_null(^"Player") as Player
+		_pixel = _room.get_node_or_null(^"PixelRenderer") as PixelRenderer
 	var bar := HBoxContainer.new()
 	bar.name = "Buttons"
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	bar.offset_left = -300.0
+	bar.offset_left = -560.0
 	bar.offset_right = -20.0
 	bar.offset_top = 16.0
 	bar.alignment = BoxContainer.ALIGNMENT_END
@@ -31,6 +35,9 @@ func _ready() -> void:
 	add_child(bar)
 	light_button = _button("Lumière", _on_light_pressed)
 	bar.add_child(light_button)
+	render_button = _button("Rendu", _on_render_pressed)
+	render_button.visible = _pixel != null
+	bar.add_child(render_button)
 	quit_button = _button("Quitter", ask_quit)
 	bar.add_child(quit_button)
 	status_label = Label.new()
@@ -46,11 +53,14 @@ func _ready() -> void:
 	quit_dialog = ConfirmDialog.for_quit(self)
 	add_child(quit_dialog)
 	_refresh_light()
+	_refresh_render()
 
 
 func _process(_delta: float) -> void:
 	if _player != null:
 		status_label.text = status_text(_player)
+	if _pixel != null:
+		_refresh_render()
 
 
 ## « Marche · Croc en main », « Course · Croc sur le côté »…
@@ -77,6 +87,17 @@ func _on_light_pressed() -> void:
 func _refresh_light() -> void:
 	var level := _room.light_level if _room != null else 0
 	light_button.text = "Lumière : %s" % Room.LIGHT_LEVEL_NAMES[level]
+
+
+func _on_render_pressed() -> void:
+	if _pixel != null:
+		_pixel.cycle_mode()
+	_refresh_render()
+
+
+func _refresh_render() -> void:
+	var mode := _pixel.mode if _pixel != null else 0
+	render_button.text = "Rendu : %s" % PixelRenderer.MODE_NAMES[mode]
 
 
 func _button(text: String, on_pressed: Callable) -> Button:

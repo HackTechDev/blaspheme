@@ -5,7 +5,8 @@ extends Node
 ## « descend » : descente du haut d'un mur jusqu'à pendre au rebord ; avec
 ## « climb » : enjambement du sarcophage puis escalade du grand mur ; avec
 ## « light » : les trois niveaux du bouton « Lumière » ; avec « walk » :
-## marche, Croc rangé sur le côté puis sorti.
+## marche, Croc rangé sur le côté puis sorti ; avec « pixel » : rendu normal,
+## pixel 270 et pixel 180 (vue large, devant le grand mur, course).
 
 var level: TestChapel
 var out_dir := "user://screenshots"
@@ -45,6 +46,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if mode == "light":
 		_light_sequence()
+		return
+	if mode == "pixel":
+		_pixel_sequence()
 		return
 	var p := level.player
 	var c := p.controls
@@ -114,6 +118,10 @@ func _physics_process(_delta: float) -> void:
 func _shot(shot_name: String) -> void:
 	var image := get_viewport().get_texture().get_image()
 	image.save_png(out_dir.path_join(shot_name + ".png"))
+	# Rendu pixel-art : aussi le masque du contour (blanc = héros visible).
+	var mask := level.get_node_or_null("PixelRenderer/OutlineMask") as SubViewport
+	if mask != null and mask.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+		mask.get_texture().get_image().save_png(out_dir.path_join(shot_name + "_mask.png"))
 
 
 ## Gros plan : course vers la droite, demi-tour à l'image 80, une capture
@@ -237,3 +245,48 @@ func _walk_sequence() -> void:
 		_shot("run_%03d" % frame)
 	if frame == 206:
 		get_tree().quit()
+
+
+## Pour chaque mode du bouton « Rendu » : vue large au départ, devant le
+## grand mur (lumière forte), puis course (une image sur 4).
+func _pixel_sequence() -> void:
+	var p := level.player
+	var c := p.controls
+	var pixel := level.get_node("PixelRenderer") as PixelRenderer
+	var step := frame % 200
+	var m := frame / 200
+	if m >= PixelRenderer.MODE_HEIGHTS.size():
+		get_tree().quit()
+		return
+	var tag := PixelRenderer.MODE_NAMES[m].replace(" ", "_")
+	match step:
+		2:
+			pixel.set_mode(m)
+			level.set_light_level(0)
+			c.move.x = 0.0
+			p.teleport(Vector3(-2.0, 0.05, 0.0), 1.0)
+			level.camera.snap()
+		40:
+			_shot("pixel_%s_1_wide" % tag)
+		42:
+			level.set_light_level(1)
+			p.teleport(Vector3(13.8, 0.05, 0.0), 1.0)
+			level.camera.snap()
+		80:
+			_shot("pixel_%s_2_wall" % tag)
+		82:
+			level.set_light_level(0)
+			p.teleport(Vector3(46.0, 1.05, 0.0), -1.0)
+			level.camera.snap()
+		120:
+			_shot("pixel_%s_3_choir" % tag)
+		122:
+			p.teleport(Vector3(-1.0, 0.05, 0.0), 1.0)
+			level.camera.snap()
+			p.running = true
+			c.move.x = 1.0
+		150, 154, 158, 162:
+			_shot("pixel_%s_4_run_%d" % [tag, step])
+		170:
+			c.move.x = 0.0
+			p.running = false

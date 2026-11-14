@@ -84,3 +84,18 @@ func test_wall_pose_bends_legs() -> void:
 		model._process(1.0 / 60.0)
 		if i >= 30:
 			assert_lt(maxf(knee_l.rotation.x, knee_r.rotation.x), -0.7)
+
+
+## Cadence réduite (pixel-art) : la pose est tenue entre deux pas, puis
+## rattrape tout le temps écoulé.
+func test_animation_fps_holds_pose_between_steps() -> void:
+	model.animation_fps = 12.0
+	model._process(0.1)
+	model.armed = false
+	model._process(1.0 / 60.0)
+	var held := model.sword_transform()
+	for i in 3:
+		model._process(1.0 / 60.0)
+	assert_eq(model.sword_transform(), held, "pose tenue avant 1/12 s")
+	model._process(1.0 / 60.0)
+	assert_ne(model.sword_transform(), held, "pose mise à jour au pas suivant")

@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## Essai de rendu pixel-art (2026-11-14)
+
+- Bouton « Rendu » : normal, puis pixel 540, 360, 270, 180, 135 ou 90 (hauteur de l'image en pixels : plus elle est petite, plus les pixels sont gros). La scène 3D est rendue en petit et agrandie sans lissage ; palette gothique de 39 couleurs avec léger tramage ; contour sombre d'un pixel autour du héros ; poses du héros à 12 images par seconde.
+- Caméra en perspective calée sur la grille des pixels, avec décalage fin : le plan de jeu ne scintille pas.
+- Correction : contre un mur, le contour des parties du héros cachées par le mur se dessinait en noir par-dessus ; le contour ne suit plus que les pixels où le héros est visible (tampon de pochoir).
+- 8 tests (86 en tout) ; mode « pixel » de l'outil de captures (avec l'image du masque de contour).
+
 ## Croc plus petit (2026-11-14)
 
 - Le Croc est réduit d'un quart (0,8 m au lieu de 1,08 m) ; il faut 1 m libre devant soi pour le sortir (au lieu de 1,2 m).
