@@ -78,3 +78,14 @@ func test_player_hud_shows_health_and_fades_on_death() -> void:
 	EventBus.player_died.emit(level.player)
 	await get_tree().create_timer(PlayerHud.FADE_TIME + 0.1).timeout
 	assert_gt(hud.fade.color.a, 0.95, "fondu au noir")
+
+
+## Le jeu tourne 30 % plus vite dans la chapelle, et revient à la normale
+## quand elle est déchargée (les autres salles et les tests n'en héritent pas).
+func test_game_speed_applies_and_resets() -> void:
+	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	get_tree().root.add_child(level)
+	assert_almost_eq(Engine.time_scale, 1.3, 0.001)
+	get_tree().root.remove_child(level)
+	level.free()
+	assert_almost_eq(Engine.time_scale, 1.0, 0.001)

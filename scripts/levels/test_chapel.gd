@@ -47,6 +47,10 @@ const DESSERVANT := preload("res://scenes/enemies/desservant.tscn")
 const HIEROPHANT := preload("res://scenes/enemies/hierophant.tscn")
 ## Éclairage au lancement (0 normal à 2 maximal, voir `Room.LIGHT_LEVEL_NAMES`).
 @export var start_light_level: int = 2
+## Vitesse du jeu (`Engine.time_scale`) tant que la chapelle est chargée :
+## déplacements, combat et animations du héros et des ennemis ensemble, sans
+## changer les distances (sauts, roulade, ruées). 1,3 : 30 % plus vif.
+@export var game_speed: float = 1.3
 ## Ennemis : scène et position (pieds) ; tous regardent vers le départ.
 var enemies_layout: Array = [
 	[PENITENT, Vector3(5.5, 0.0, 0.0)],
@@ -62,6 +66,7 @@ var _reliquary: Node3D
 
 
 func _ready() -> void:
+	Engine.time_scale = game_speed
 	bounds = Rect2(-5.0, -7.0, 67.0, 21.0)
 	_build_environment()
 	for rect in BLOCKS:
@@ -81,6 +86,10 @@ func _ready() -> void:
 	set_light_level(start_light_level)
 	camera.bounds = bounds
 	camera.snap()
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 
 
 func _process(delta: float) -> void:

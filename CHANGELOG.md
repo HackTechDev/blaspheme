@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Jeu plus rapide (2026-11-14)
+
+- Tout le jeu tourne 30 % plus vite dans la chapelle : déplacements, sauts, combat et animations du héros comme des ennemis (par exemple, course du héros à environ 7,2 m/s, poursuite du Desservant à 3,9 m/s). Les distances ne changent pas ; les annonces des ennemis et la fenêtre de parade raccourcissent d'autant.
+- Réglage `TestChapel.game_speed` (1,3), remis à 1 quand la chapelle est déchargée.
+- 1 test (150 en tout).
+
 ## Aide en jeu (2026-11-14)
 
 - Quatrième ligne d'aide dans la chapelle : ranger le Croc (A) avant S quand on est bloqué devant une marche ou un mur ; passer le passage bas en roulade (Maj ou L), qui continue jusqu'à pouvoir se relever.
