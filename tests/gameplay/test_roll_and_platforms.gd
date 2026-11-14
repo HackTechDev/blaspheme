@@ -61,7 +61,8 @@ func test_no_roll_in_air() -> void:
 
 
 func test_jump_through_platform_and_land_on_it() -> void:
-	var platform := Rect2(-2.0, 1.75, 4.0, 0.25)
+	# Saut lourd (0,95 m) : plateforme basse, dessus à 0,75.
+	var platform := Rect2(-2.0, 0.5, 4.0, 0.25)
 	await make_room([], [platform])
 	await settle()
 	player.controls.jump = true
@@ -95,9 +96,9 @@ func test_down_jump_on_solid_floor_just_jumps() -> void:
 
 
 func test_platform_ledge_can_be_grabbed() -> void:
-	# Plateforme haute (dessus à 3,6) : saut vertical juste à côté du bord
+	# Plateforme haute (dessus à 3) : saut vertical juste à côté du bord
 	# (en avançant, on passerait dessous puis au travers).
-	var platform := Rect2(2.0, 3.35, 3.0, 0.25)
+	var platform := Rect2(2.0, 2.75, 3.0, 0.25)
 	await make_room([], [platform], Vector3(1.6, 0.0, 0.0))
 	await settle()
 	player.controls.jump = true

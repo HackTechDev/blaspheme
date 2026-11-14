@@ -2,9 +2,11 @@ class_name TestChapel
 extends Room
 ## Salle d'essai des déplacements (M0-M1) : une chapelle en ruine.
 ##
-## De gauche à droite : plateforme traversante au-dessus du départ, marche,
-## haut rebord (accroche), passage bas (roulade), fosse (réception lourde),
-## plateformes suspendues pour remonter, autel du Reliquaire.
+## De gauche à droite : plateforme traversante au-dessus du départ (saut +
+## accroche), marche et sarcophage à enjamber (haut), grand mur à escalader
+## (haut, bas pour redescendre), passage bas (roulade), fosse (réception
+## lourde, ou descente le long du bord), plateformes suspendues pour
+## remonter, chœur (enjamber depuis la dernière plateforme), autel.
 
 ## Géométrie de jeu : Rect2(x, y du bas, largeur, hauteur).
 const BLOCKS: Array[Rect2] = [
@@ -13,7 +15,8 @@ const BLOCKS: Array[Rect2] = [
 	Rect2(-8.0, 14.0, 74.0, 2.0),   # voûte
 	Rect2(-5.0, -7.0, 35.0, 7.0),   # sol de la nef (dessus à 0)
 	Rect2(7.0, 0.0, 4.0, 1.0),      # marche
-	Rect2(15.0, 0.0, 6.0, 3.6),     # haut rebord (dessus à 3,6)
+	Rect2(12.0, 0.0, 1.4, 1.2),     # sarcophage (dessus à 1,2)
+	Rect2(15.0, 0.0, 6.0, 4.5),     # grand mur (dessus à 4,5)
 	Rect2(24.0, 1.1, 5.0, 12.9),    # passage bas (1,1 m sous plafond)
 	Rect2(30.0, -7.0, 32.0, 2.0),   # fond de la fosse (dessus à -5)
 	Rect2(48.0, -5.0, 14.0, 7.0),   # chœur surélevé (dessus à 2)
@@ -22,9 +25,11 @@ const PLATFORMS: Array[Rect2] = [
 	# Au-dessus du départ (dessus à 2,2) : le dessous à 1,95 m laisse passer
 	# le héros (1,8 m) sans qu'il s'y cogne la tête.
 	Rect2(1.0, 1.95, 4.0, 0.25),
-	Rect2(34.0, -2.6, 3.0, 0.25),
-	Rect2(39.0, -0.4, 3.0, 0.25),
-	Rect2(44.0, 0.9, 2.5, 0.25),
+	# Remontée de la fosse : 2 m entre deux dessus (saut lourd + accroche).
+	Rect2(34.0, -3.25, 3.0, 0.25),
+	Rect2(37.5, -1.25, 3.0, 0.25),
+	# Contre le chœur : il reste 1 m à enjamber.
+	Rect2(42.5, 0.75, 5.5, 0.25),
 ]
 ## Abscisses des fenêtres en arc brisé du mur du fond.
 const WINDOWS: Array[float] = [2.0, 12.5, 23.0, 33.5, 45.0, 55.5]
@@ -265,8 +270,8 @@ func _build_columns() -> void:
 ## Groupes de cierges sur les sols, au pied du mur.
 func _build_candles() -> void:
 	var groups: Array[Vector2] = [
-		Vector2(-3.5, 0.0), Vector2(5.5, 0.0), Vector2(9.0, 1.0), Vector2(17.0, 3.6),
-		Vector2(20.0, 3.6), Vector2(31.5, -5.0), Vector2(41.0, -5.0), Vector2(52.0, 2.0),
+		Vector2(-3.5, 0.0), Vector2(5.5, 0.0), Vector2(9.0, 1.0), Vector2(17.0, 4.5),
+		Vector2(20.0, 4.5), Vector2(31.5, -5.0), Vector2(41.0, -5.0), Vector2(52.0, 2.0),
 	]
 	var wax := StandardMaterial3D.new()
 	wax.albedo_color = Color(0.8, 0.75, 0.62)

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## Enjamber, escalader, saut lourd, mise au point (2026-11-14)
+
+- Haut devant un obstacle à mi-hauteur (0,35 à 1,5 m) : le héros l'enjambe progressivement (mains sur le dessus, traction, un pied posé, l'autre ramené), d'après l'escalade de caisse de *Commando*.
+- Haut devant un grand mur (jusqu'à 5,5 m) : escalade progressive, main sur main (1,1 m/s) ; relâcher = rester agrippé, bas = redescendre (1,4 m/s), saut = lâcher ; en haut, il se hisse.
+- Suspendu à un rebord, bas redescend le long du mur au lieu de lâcher (sous une plateforme, il lâche toujours).
+- Saut lourd et réaliste : petit bond de 0,95 m (au lieu de 2,3 m), moins de contrôle en l'air.
+- Chapelle réaménagée : sarcophage à enjamber, grand mur de 4,5 m, remontée de la fosse par paliers de 2 m.
+- Interface de mise au point : bouton « Lumière » (trois niveaux d'éclairage) et bouton « Quitter » avec fenêtre de confirmation (aussi sur Échap ; jeu en pause pendant la question).
+- 15 tests (65 en tout) ; modes « climb » et « light » de l'outil de captures.
+
 ## Descendre d'un mur (2026-11-14)
 
 - Debout au bord d'un mur, bas : le héros s'accroupit et se laisse descendre jusqu'à pendre au rebord ; bas à nouveau pour lâcher.

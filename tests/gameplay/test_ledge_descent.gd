@@ -2,8 +2,8 @@ extends RoomTest
 ## Se laisser descendre du haut d'un mur jusqu'à pendre au rebord, puis
 ## lâcher.
 
-## Mur de 3,6 m dont la face gauche est à x = 2.
-const WALL := Rect2(2.0, 0.0, 4.0, 3.6)
+## Mur de 3 m dont la face gauche est à x = 2.
+const WALL := Rect2(2.0, 0.0, 4.0, 3.0)
 
 
 func _climb_up() -> void:
@@ -43,19 +43,20 @@ func test_climb_down_after_climbing_up() -> void:
 	assert_eq(player.state, Player.State.HANG)
 
 
-func test_drop_after_climbing_down() -> void:
+func test_descend_wall_after_climbing_down() -> void:
 	await make_room([WALL], [], Vector3(0.5, 0.0, 0.0))
 	await _climb_up()
 	await _press_down()
 	await frames_until(func() -> bool: return player.state == Player.State.HANG, 90)
-	await _press_down()
-	await settle()
+	player.controls.move.y = -1.0
+	await settle(150)
+	player.controls.move.y = 0.0
 	assert_almost_eq(player.global_position.y, 0.0, 0.05, "redescendu au sol")
 
 
 ## Debout au bord, face au vide : il se retourne vers le mur pour descendre.
 func test_climb_down_facing_the_void() -> void:
-	await make_room([WALL], [], Vector3(2.35, 3.6, 0.0))
+	await make_room([WALL], [], Vector3(2.35, 3.0, 0.0))
 	player.facing = -1.0
 	await settle()
 	await _press_down()
@@ -80,7 +81,7 @@ func test_climb_down_then_up_again() -> void:
 
 
 func test_no_climb_down_far_from_edge() -> void:
-	await make_room([WALL], [], Vector3(4.0, 3.6, 0.0))
+	await make_room([WALL], [], Vector3(4.0, 3.0, 0.0))
 	await settle()
 	await _press_down()
 	await frames(10)

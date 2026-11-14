@@ -42,6 +42,27 @@ const CLIMB_THIGH_R: Array[float] = [0.1, 0.2, 0.7, -0.1, -0.1]
 const CLIMB_KNEE_R: Array[float] = [-0.35, -0.5, -1.6, -1.47, -0.1]
 const CLIMB_BODY_Z: Array[float] = [-0.1, -0.12, -0.08, 0.0, 0.0]
 const CLIMB_HEAD: Array[float] = [0.35, 0.1, 0.05, 0.0, -0.1]
+# Enjamber un obstacle à mi-hauteur : images clés de l'escalade d'une caisse
+# de *Commando* (`SoldierModel.CLIMB_UP_*`), par paires (instant 0..1,
+# valeur), calculées pour 1,2 m sans que les membres ne traversent
+# l'obstacle : accroupi, mains sur le rebord, traction, pied droit posé sur
+# le dessus, jambe gauche ramenée, redressement.
+const VAULT_HIPS: Array[float] = [0, 0.92, 0.12, 0.85, 0.26, 0.95, 0.45, 0.801, 0.54, 0.95, 0.62, 0.95, 0.72, 0.95, 0.84, 0.793, 1, 0.92]
+const VAULT_THIGH_L: Array[float] = [0, 0, 0.12, 0.3, 0.26, 0.285, 0.45, 0.271, 0.54, 0.283, 0.62, 0.298, 0.72, 0.419, 0.84, 0.6, 1, 0]
+const VAULT_KNEE_L: Array[float] = [0, 0, 0.12, -0.788, 0.26, -0.869, 0.45, -0.954, 0.54, -1.032, 0.62, -1.107, 0.72, -1.157, 0.84, -1.2, 1, 0]
+const VAULT_THIGH_R: Array[float] = [0, 0, 0.12, 0.3, 0.26, 0.227, 0.45, 0.156, 0.54, 0.723, 0.62, 1.325, 0.72, 0.962, 0.84, 0.6, 1, 0]
+const VAULT_KNEE_R: Array[float] = [0, 0, 0.12, -0.793, 0.26, -1.238, 0.45, -1.678, 0.54, -1.987, 0.62, -1.663, 0.72, -1.431, 0.84, -1.2, 1, 0]
+const VAULT_LEAN: Array[float] = [0, 0, 0.12, -0.181, 0.26, -0.375, 0.45, -0.612, 0.54, -1.1, 0.62, -0.831, 0.72, -0.556, 0.84, -0.277, 1, 0]
+const VAULT_SHEATH: Array[float] = [0.0, 0.0, 0.14, 1.0, 0.82, 1.0, 1.0, 0.0]
+## Mains (repère du torse) aux instants `VAULT_HAND_TIMES` : repos, tendues
+## vers le dessus, appui pour pousser, appui, repos.
+const VAULT_HAND_TIMES: Array[float] = [0.0, 0.2, 0.45, 0.72, 0.96]
+const VAULT_REACH := Vector3(0.2, 0.5, -0.42)
+const VAULT_PUSH := Vector3(0.22, 0.05, -0.25)
+## Escalade d'un mur : distance grimpée par cycle complet (deux prises de
+## chaque main).
+const WALL_STRIDE := 0.9
+
 # Réception lourde (instants 0..1 de la récupération) : un genou à terre,
 # main gauche au sol, puis redressement.
 const RECOVER_TIMES: Array[float] = [0.0, 0.15, 0.6, 1.0]
@@ -85,6 +106,11 @@ var ledge: Vector3 = Vector3(0.0, 1.95, -0.32)
 var climb_progress: float = -1.0
 var roll_progress: float = -1.0
 var recover_progress: float = -1.0
+## Avancement (0 à 1) de l'enjambement d'un obstacle ; négatif hors action.
+var vault_progress: float = -1.0
+## Agrippé à un mur, et distance parcourue le long du mur (cadence des prises).
+var wall_climbing: bool = false
+var wall_travel: float = 0.0
 
 var _body: Node3D
 var _hips: Node3D
@@ -186,6 +212,10 @@ func _process(delta: float) -> void:
 	var pose := Pose.new()
 	if climb_progress >= 0.0:
 		_pose_climb(pose, climb_progress)
+	elif vault_progress >= 0.0:
+		_pose_vault(pose, vault_progress)
+	elif wall_climbing:
+		_pose_wall(pose)
 	elif hanging:
 		_pose_hang(pose)
 	elif roll_progress >= 0.0:
@@ -321,6 +351,49 @@ func _pose_roll(p: Pose, t: float) -> void:
 	p.rate = 30.0
 
 
+func _pose_vault(p: Pose, t: float) -> void:
+	p.hips_y = _pairs(VAULT_HIPS, t)
+	p.thigh = Vector2(_pairs(VAULT_THIGH_L, t), _pairs(VAULT_THIGH_R, t))
+	p.knee = Vector2(_pairs(VAULT_KNEE_L, t), _pairs(VAULT_KNEE_R, t))
+	p.lean = _pairs(VAULT_LEAN, t)
+	p.head = Vector2(-0.5 * p.lean, 0.0)
+	var rest_left := Vector3(-0.27, 0.06, -0.05)
+	var rest_right := Vector3(0.27, 0.1, -0.15)
+	var left: Array[Vector3] = [rest_left, _mirror(VAULT_REACH), _mirror(VAULT_PUSH), _mirror(VAULT_PUSH), rest_left]
+	var right: Array[Vector3] = [rest_right, VAULT_REACH, VAULT_PUSH, VAULT_PUSH, rest_right]
+	p.left = _hand_keys(left, t)
+	p.right = _hand_keys(right, t)
+	p.sheath = _pairs(VAULT_SHEATH, t)
+	p.rate = 35.0
+
+
+## Escalade d'un mur, face au mur : les mains se posent l'une au-dessus de
+## l'autre, les pieds cherchent appui en alternance ; à l'arrêt, le héros
+## reste agrippé (léger balancement).
+func _pose_wall(p: Pose) -> void:
+	var phase := wall_travel / WALL_STRIDE * TAU
+	var s := sin(phase)
+	var c := cos(phase)
+	p.body_pos = Vector3(0.0, 0.0, -0.06)
+	p.lean = -0.08
+	p.thigh = Vector2(0.55 + 0.4 * s, 0.55 - 0.4 * s)
+	p.knee = Vector2(-1.0 - 0.45 * s, -1.0 + 0.45 * s)
+	p.hips_y = HIP_HEIGHT - 0.12
+	p.head = Vector2(0.35, 0.0)
+	# Mains sur la face du mur (repère du modèle), jamais au-dessus du rebord.
+	var wall_z := ledge.z
+	var reach := 1.75 + 0.06 * sin(_time * 1.5)
+	var left := Vector3(-0.2, minf(reach + 0.22 * s + 0.08 * maxf(c, 0.0), ledge.y), wall_z)
+	var right := Vector3(0.2, minf(reach - 0.22 * s + 0.08 * maxf(-c, 0.0), ledge.y), wall_z)
+	var to_torso := _torso_transform(p).affine_inverse()
+	p.left = to_torso * left
+	p.right = to_torso * right
+	p.pole = HANG_POLE
+	p.sheath = 1.0
+	p.coat = 0.05
+	p.rate = 18.0
+
+
 func _pose_recover(p: Pose, t: float) -> void:
 	p.hips_y = _keys(RECOVER_TIMES, RECOVER_HIPS, t)
 	p.thigh = Vector2(_keys(RECOVER_TIMES, RECOVER_THIGH_L, t), _keys(RECOVER_TIMES, RECOVER_THIGH_R, t))
@@ -423,6 +496,34 @@ func _play_steps(ratio: float) -> void:
 ## bassin de `dip` sans décoller les pieds du sol.
 static func _knee_bend(dip: float) -> float:
 	return acos(clampf((THIGH_LENGTH + SHIN_LENGTH - dip) / (THIGH_LENGTH + SHIN_LENGTH), -1.0, 1.0))
+
+
+## Valeur interpolée (avec adoucissement) d'une piste d'images clés donnée
+## par paires (instant, valeur) — `SoldierModel.sample_keys` de *Commando*.
+static func _pairs(keys: Array[float], t: float) -> float:
+	var count := keys.size() / 2
+	if t <= keys[0]:
+		return keys[1]
+	for i in range(1, count):
+		if t <= keys[i * 2]:
+			var from_t := keys[(i - 1) * 2]
+			var weight := smoothstep(0.0, 1.0, (t - from_t) / (keys[i * 2] - from_t))
+			return lerpf(keys[(i - 1) * 2 + 1], keys[i * 2 + 1], weight)
+	return keys[count * 2 - 1]
+
+
+## Position d'une main aux instants `VAULT_HAND_TIMES`.
+static func _hand_keys(points: Array[Vector3], t: float) -> Vector3:
+	for i in range(1, VAULT_HAND_TIMES.size()):
+		if t <= VAULT_HAND_TIMES[i]:
+			var from_t := VAULT_HAND_TIMES[i - 1]
+			var weight := smoothstep(0.0, 1.0, (t - from_t) / (VAULT_HAND_TIMES[i] - from_t))
+			return points[i - 1].lerp(points[i], weight)
+	return points[points.size() - 1]
+
+
+static func _mirror(hand: Vector3) -> Vector3:
+	return Vector3(-hand.x, hand.y, hand.z)
 
 
 ## Valeur adoucie d'une piste `values` aux instants `times` (0..1).

@@ -2,13 +2,16 @@ extends Node
 ## Captures d'écran de la salle d'essai pour vérifier le rendu.
 ## godot --path . tools/screenshots.tscn -- <dossier de sortie> [turn]
 ## Avec « turn » : suite d'images d'un demi-tour en pleine course ; avec
-## « descend » : descente du haut d'un mur jusqu'à pendre au rebord.
+## « descend » : descente du haut d'un mur jusqu'à pendre au rebord ; avec
+## « climb » : enjambement du sarcophage puis escalade du grand mur ; avec
+## « light » : les trois niveaux du bouton « Lumière ».
 
 var level: TestChapel
 var out_dir := "user://screenshots"
 var frame := 0
 var turn_mode := false
 var descend_mode := false
+var mode := ""
 
 
 func _ready() -> void:
@@ -17,6 +20,7 @@ func _ready() -> void:
 		out_dir = args[0]
 	turn_mode = args.size() > 1 and args[1] == "turn"
 	descend_mode = args.size() > 1 and args[1] == "descend"
+	mode = args[1] if args.size() > 1 else ""
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
 	add_child(level)
@@ -31,6 +35,12 @@ func _physics_process(_delta: float) -> void:
 		return
 	if descend_mode:
 		_descend_sequence()
+		return
+	if mode == "climb":
+		_climb_sequence()
+		return
+	if mode == "light":
+		_light_sequence()
 		return
 	var p := level.player
 	var c := p.controls
@@ -56,19 +66,14 @@ func _physics_process(_delta: float) -> void:
 		150:
 			c.jump = false
 			c.move.x = 0.0
-			p.teleport(Vector3(13.8, 0.0, 0.0))
+			p.teleport(Vector3(14.5, 0.0, 0.0))
 			level.camera.snap()
 		170:
-			c.move.x = 1.0
-			c.jump = true
-		205:
-			c.jump = false
-			c.move.x = 0.0
-			_shot("05_hang_close")
-		210:
 			c.move.y = 1.0
-		226:
-			_shot("06_climb_close")
+		205:
+			_shot("05_wall_close")
+		255:
+			_shot("06_wall_high_close")
 		260:
 			c.move.y = 0.0
 			p.teleport(Vector3(20.0, 0.0, 0.0))
@@ -136,7 +141,7 @@ func _descend_sequence() -> void:
 		level.camera.elevation = 0.4
 		level.camera.height = 0.2
 		level.camera.look_ahead = 0.0
-		p.teleport(Vector3(15.45, 3.6, 0.0), 1.0)
+		p.teleport(Vector3(15.45, 4.5, 0.0), 1.0)
 		level.camera.snap()
 	if frame == 40:
 		p.controls.move.y = -1.0
@@ -145,4 +150,47 @@ func _descend_sequence() -> void:
 	if frame >= 38 and frame <= 94 and frame % 4 == 2:
 		_shot("descend_%03d" % frame)
 	if frame == 96:
+		get_tree().quit()
+
+
+## Gros plan : enjambement du sarcophage (haut à l'image 30), puis escalade
+## du grand mur (haut à l'image 120) ; une capture toutes les 6 images.
+func _climb_sequence() -> void:
+	var p := level.player
+	var c := p.controls
+	if frame == 2:
+		level.camera.distance = 5.0
+		level.camera.elevation = 0.4
+		level.camera.height = 0.9
+		level.camera.look_ahead = 0.0
+		p.teleport(Vector3(11.5, 0.0, 0.0), 1.0)
+		level.camera.snap()
+		level.set_light_level(2)
+	if frame == 30:
+		c.move.y = 1.0
+	if frame == 32:
+		c.move.y = 0.0
+	if frame == 90:
+		p.teleport(Vector3(14.5, 0.0, 0.0), 1.0)
+	if frame == 120:
+		c.move.y = 1.0
+	if frame >= 28 and frame <= 86 and frame % 6 == 4:
+		_shot("vault_%03d" % frame)
+	if frame >= 120 and frame <= 420 and frame % 20 == 0:
+		_shot("wall_%03d" % frame)
+	if frame == 422:
+		get_tree().quit()
+
+
+## Vue large : niveaux « normale », « forte », « maximale ».
+func _light_sequence() -> void:
+	if frame == 2:
+		level.player.teleport(Vector3(17.0, 4.5, 0.0))
+		level.camera.snap()
+	for i in 3:
+		if frame == 40 + i * 20:
+			_shot("light_%d" % i)
+			level.cycle_light_level()
+			(level.get_node("Hud") as DebugHud)._refresh_light()
+	if frame == 100:
 		get_tree().quit()

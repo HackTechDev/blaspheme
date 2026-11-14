@@ -12,9 +12,13 @@ signal ledge_grabbed
 signal ledge_climbed
 ## Le héros s'est laissé descendre du haut d'un mur jusqu'à y pendre.
 signal ledge_descended
+## Le héros a enjambé un obstacle à mi-hauteur.
+signal vaulted
+## Le héros commence à escalader un mur.
+signal wall_climb_started
 signal rolled
 
-enum State { GROUND, AIR, HANG, CLIMB, ROLL, RECOVER }
+enum State { GROUND, AIR, HANG, CLIMB, ROLL, RECOVER, VAULT, WALL }
 
 const MASK_WORLD := 1
 const MASK_PLATFORMS := 2
@@ -33,6 +37,15 @@ const HALF_TURN_TIME := 0.14
 const FRONT_HOLD := 0.07
 ## Lissage du signal d'accélération transmis au modèle (1/s).
 const ACCEL_SMOOTHING := 10.0
+## Avancée et élévation du corps pendant l'enjambement, par paires (instant,
+## fraction du trajet), reprises de *Commando* (escalade d'une caisse) et
+## calées sur les images clés de `CaptiveModel.VAULT_*`.
+const VAULT_FORWARD: Array[float] = [0, 0, 0.12, 0.069, 0.26, 0.194, 0.45, 0.312, 0.54, 0.3, 0.62, 0.344, 0.72, 0.5, 0.84, 0.75, 1, 1]
+const VAULT_HEIGHT: Array[float] = [0, 0, 0.12, 0, 0.26, 0.06, 0.45, 0.438, 0.54, 0.709, 0.62, 0.674, 0.72, 0.938, 0.84, 1, 1, 1]
+## Hauteur de référence des images clés de l'enjambement (caisse de *Commando*).
+const VAULT_REFERENCE := 1.2
+## Distance maximale (depuis le corps) d'un obstacle ou d'un mur à gravir.
+const OBSTACLE_REACH := 0.6
 ## Distance maximale au bord (depuis le centre des pieds) pour se laisser
 ## pendre en appuyant sur bas.
 const EDGE_REACH := 0.7
@@ -66,6 +79,12 @@ var _climb_t := 0.0
 var _climb_from := Vector3.ZERO
 var _climb_stand := Vector3.ZERO
 var _climb_down := false
+var _vault_t := 0.0
+var _vault_time := 1.0
+var _vault_from := Vector3.ZERO
+var _vault_to := Vector3.ZERO
+## Distance parcourue sur le mur (cadence des mains et des pieds).
+var _wall_travel := 0.0
 var _ledge_top := 0.0
 var _ledge_wall := 0.0
 var _platforms_solid := true
@@ -132,7 +151,11 @@ func _physics_process(delta: float) -> void:
 		State.GROUND, State.AIR:
 			_update_move(delta, dodge_pressed, down_pressed)
 		State.HANG:
-			_update_hang(up_pressed or jump_pressed, down_pressed)
+			_update_hang(up_pressed or jump_pressed, down_pressed or (down and _wall_below()))
+		State.VAULT:
+			_update_vault(delta)
+		State.WALL:
+			_update_wall(delta, jump_pressed)
 		State.CLIMB:
 			_update_climb(delta)
 		State.ROLL:
@@ -184,6 +207,19 @@ func _update_move(delta: float, dodge_pressed: bool, down_pressed: bool) -> void
 	else:
 		accel = stats.air_accel if target != 0.0 else stats.air_decel
 	velocity.x = move_toward(velocity.x, target, accel * delta)
+
+	# Haut devant un obstacle : l'enjamber s'il arrive à mi-hauteur, sinon
+	# escalader le mur (aussi en l'air, en sautant contre le mur).
+	if controls.move.y > 0.5 and controls.move.x * facing >= -DEADZONE:
+		if on_floor:
+			var obstacle := find_obstacle(facing)
+			if not obstacle.is_empty():
+				_start_vault(obstacle)
+				return
+		var wall := find_wall(facing)
+		if not wall.is_empty():
+			_start_wall(wall)
+			return
 
 	# Bas au bord d'un mur : s'accroupir et se laisser pendre au rebord. Bas
 	# avec saut reste « traverser la plateforme ».
@@ -388,19 +424,176 @@ func _start_climb_down(ledge: Dictionary) -> void:
 	Sfx.play_at(&"climb", global_position, -10.0)
 
 
-func _update_hang(climb_pressed: bool, drop_pressed: bool) -> void:
+## Suspendu : haut ou saut pour se hisser ; bas pour redescendre le long
+## du mur (ou lâcher, s'il n'y a pas de mur dessous, comme sous une
+## plateforme).
+func _update_hang(climb_pressed: bool, down: bool) -> void:
 	velocity = Vector3.ZERO
 	if climb_pressed:
-		state = State.CLIMB
-		_climb_t = 0.0
-		_climb_down = false
-		_climb_from = global_position
-		_climb_stand = Vector3(_ledge_wall + facing * (RADIUS + 0.15), _ledge_top, 0.0)
-		_jump_buffer = 0.0
-		Sfx.play_at(&"climb", global_position + Vector3.UP * HANG_HEIGHT, -8.0)
-	elif drop_pressed:
+		_start_mantle()
+	elif down and _wall_below():
+		state = State.WALL
+		_wall_travel = 0.0
+	elif down:
 		state = State.AIR
 		_regrab_timer = stats.regrab_delay
+
+
+## Se hisser sur le dessus du rebord depuis la position actuelle (suspendu,
+## ou en haut d'une escalade de mur).
+func _start_mantle() -> void:
+	state = State.CLIMB
+	_climb_t = 0.0
+	_climb_down = false
+	_climb_from = global_position
+	_climb_stand = Vector3(_ledge_wall + facing * (RADIUS + 0.15), _ledge_top, 0.0)
+	_jump_buffer = 0.0
+	Sfx.play_at(&"climb", global_position + Vector3.UP * HANG_HEIGHT, -8.0)
+
+
+# --- Enjambement et escalade de mur -------------------------------------------
+
+## Cherche devant le héros (`dir` : ±1) un obstacle à mi-hauteur
+## (`vault_min_height` à `vault_max_height` au-dessus des pieds), à moins de
+## `OBSTACLE_REACH`, avec de la place pour se tenir dessus. Renvoie
+## `{top, wall_x}` ou un dictionnaire vide.
+func find_obstacle(dir: float) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var feet := global_position
+	var face := PhysicsRayQueryParameters3D.create(Vector3(feet.x, feet.y + 0.2, 0.0), Vector3(feet.x + dir * (RADIUS + OBSTACLE_REACH), feet.y + 0.2, 0.0), MASK_WORLD, [get_rid()])
+	var face_hit := space.intersect_ray(face)
+	if face_hit.is_empty() or face_hit.normal.x * dir > -0.9:
+		return {}
+	var wall_x: float = face_hit.position.x
+	# Rayon vers le bas lancé au-dessus de la hauteur maximale : s'il part de
+	# l'intérieur d'un obstacle plus haut, il ne touche rien.
+	var probe_x := wall_x + dir * 0.12
+	var down := PhysicsRayQueryParameters3D.create(Vector3(probe_x, feet.y + stats.vault_max_height + 0.05, 0.0), Vector3(probe_x, feet.y + 0.05, 0.0), MASK_WORLD | MASK_PLATFORMS, [get_rid()])
+	var top_hit := space.intersect_ray(down)
+	if top_hit.is_empty() or top_hit.normal.y < 0.9:
+		return {}
+	var top: float = top_hit.position.y
+	if top - feet.y < stats.vault_min_height:
+		return {}
+	if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.15), top + 0.03, 0.0)):
+		return {}
+	return {"top": top, "wall_x": wall_x}
+
+
+## Cherche devant le héros un mur à escalader : face verticale à moins de
+## `OBSTACLE_REACH`, dessus plus haut qu'un obstacle à enjamber mais à moins
+## de `wall_climb_max_height` des pieds, avec de la place pour se tenir
+## dessus. Renvoie `{top, wall_x}` ou un dictionnaire vide.
+func find_wall(dir: float) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var feet := global_position
+	var face := PhysicsRayQueryParameters3D.create(Vector3(feet.x, feet.y + 1.0, 0.0), Vector3(feet.x + dir * (RADIUS + OBSTACLE_REACH), feet.y + 1.0, 0.0), MASK_WORLD, [get_rid()])
+	var face_hit := space.intersect_ray(face)
+	if face_hit.is_empty() or face_hit.normal.x * dir > -0.9:
+		return {}
+	var wall_x: float = face_hit.position.x
+	var probe_x := wall_x + dir * 0.15
+	var down := PhysicsRayQueryParameters3D.create(Vector3(probe_x, feet.y + stats.wall_climb_max_height + 0.3, 0.0), Vector3(probe_x, feet.y + 1.0, 0.0), MASK_WORLD, [get_rid()])
+	var top_hit := space.intersect_ray(down)
+	if top_hit.is_empty() or top_hit.normal.y < 0.9:
+		return {}
+	var top: float = top_hit.position.y
+	if top - feet.y > stats.wall_climb_max_height:
+		return {}
+	if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.15), top + 0.03, 0.0)):
+		return {}
+	return {"top": top, "wall_x": wall_x}
+
+
+## Enjamber : mains sur le dessus, traction, un pied posé, l'autre jambe
+## ramenée, redressement. Trajet scripté (sans collision) calé sur
+## l'animation ; durée selon la hauteur.
+func _start_vault(obstacle: Dictionary) -> void:
+	state = State.VAULT
+	_vault_t = 0.0
+	_vault_from = global_position
+	_vault_to = Vector3(obstacle.wall_x + facing * (RADIUS + 0.15), obstacle.top, 0.0)
+	var height := _vault_to.y - _vault_from.y
+	_vault_time = stats.vault_time * lerpf(0.6, 1.0, clampf(height / VAULT_REFERENCE, 0.0, 1.25))
+	velocity = Vector3.ZERO
+	_jumping = false
+	vaulted.emit()
+	Sfx.play_at(&"climb", global_position, -8.0)
+
+
+func _update_vault(delta: float) -> void:
+	_vault_t += delta / _vault_time
+	var t := minf(_vault_t, 1.0)
+	var forward := CaptiveModel._pairs(VAULT_FORWARD, t)
+	var up := CaptiveModel._pairs(VAULT_HEIGHT, t)
+	global_position = Vector3(lerpf(_vault_from.x, _vault_to.x, forward), lerpf(_vault_from.y, _vault_to.y, up), 0.0)
+	velocity = Vector3.ZERO
+	if _vault_t >= 1.0:
+		state = State.GROUND
+		_coyote = stats.coyote_time
+		_platforms_solid = true
+		set_collision_mask_value(2, true)
+		apply_floor_snap()
+
+
+## S'agripper au mur pour l'escalader. Si le dessus est déjà à portée de
+## mains, on se hisse directement.
+func _start_wall(wall: Dictionary) -> void:
+	_ledge_top = wall.top
+	_ledge_wall = wall.wall_x
+	velocity = Vector3.ZERO
+	_jumping = false
+	_wall_travel = 0.0
+	global_position = Vector3(_ledge_wall - facing * (RADIUS + 0.02), global_position.y, 0.0)
+	reset_physics_interpolation()
+	wall_climb_started.emit()
+	Sfx.play_at(&"grab", global_position + Vector3.UP * 1.6, -10.0)
+	if global_position.y >= _ledge_top - HANG_HEIGHT:
+		_start_mantle()
+	else:
+		state = State.WALL
+
+
+## Escalade du mur : haut pour monter, bas pour descendre, rien pour rester
+## agrippé, saut pour lâcher. Arrivé en haut avec haut tenu, il se hisse ;
+## sinon il pend au rebord. Arrivé au sol en descendant, il se relève.
+func _update_wall(delta: float, jump_pressed: bool) -> void:
+	if jump_pressed:
+		state = State.AIR
+		_regrab_timer = stats.regrab_delay
+		velocity = Vector3.ZERO
+		return
+	var climb := 0.0
+	if controls.move.y > 0.5:
+		climb = 1.0
+	elif controls.move.y < -0.5:
+		climb = -1.0
+	var speed := stats.wall_climb_speed if climb > 0.0 else stats.wall_descend_speed
+	var hang_y := _ledge_top - HANG_HEIGHT
+	if climb > 0.0 and global_position.y + speed * delta >= hang_y:
+		global_position.y = hang_y
+		_start_mantle()
+		return
+	var before := global_position.y
+	velocity = Vector3(0.0, climb * speed, 0.0)
+	move_and_slide()
+	velocity = Vector3.ZERO
+	global_position.x = _ledge_wall - facing * (RADIUS + 0.02)
+	_wall_travel += absf(global_position.y - before)
+	if climb < 0.0 and is_on_floor():
+		state = State.GROUND
+		_coyote = stats.coyote_time
+	elif climb >= 0.0 and global_position.y > hang_y:
+		global_position.y = hang_y
+		state = State.HANG
+
+
+## Vrai si une face de mur continue sous le rebord saisi (on peut y poser
+## les pieds pour descendre), au lieu du vide sous une plateforme.
+func _wall_below() -> bool:
+	var feet := global_position
+	var query := PhysicsRayQueryParameters3D.create(Vector3(feet.x, feet.y + 0.9, 0.0), Vector3(feet.x + facing * (RADIUS + 0.2), feet.y + 0.9, 0.0), MASK_WORLD, [get_rid()])
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 ## Se hisser : le corps monte d'abord le long du mur, puis avance sur le
@@ -546,6 +739,9 @@ func _update_model(delta: float) -> void:
 	_model.climb_progress = _climb_progress() if state == State.CLIMB else -1.0
 	_model.roll_progress = fposmod(_roll_t / stats.roll_time, 1.0) if state == State.ROLL else -1.0
 	_model.recover_progress = _recover_t / stats.recovery_time if state == State.RECOVER else -1.0
-	if state == State.HANG or state == State.CLIMB:
+	_model.vault_progress = minf(_vault_t, 1.0) if state == State.VAULT else -1.0
+	_model.wall_climbing = state == State.WALL
+	_model.wall_travel = _wall_travel
+	if state == State.HANG or state == State.CLIMB or state == State.WALL:
 		# Position du rebord dans le repère du modèle (-Z = devant).
 		_model.ledge = Vector3(0.0, _ledge_top - global_position.y, -(_ledge_wall - global_position.x) * facing)

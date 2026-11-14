@@ -1,8 +1,8 @@
 extends RoomTest
 ## Accroche aux rebords, escalade et lâcher (M1).
 
-## Mur de 3,6 m dont la face gauche est à x = 2.
-const WALL := Rect2(2.0, 0.0, 4.0, 3.6)
+## Mur de 3 m dont la face gauche est à x = 2.
+const WALL := Rect2(2.0, 0.0, 4.0, 3.0)
 
 
 func _jump_at_wall() -> void:
@@ -49,14 +49,32 @@ func test_jump_button_also_climbs() -> void:
 	assert_almost_eq(player.global_position.y, WALL.end.y, 0.05)
 
 
-func test_drops_from_ledge_and_does_not_regrab_at_once() -> void:
+## Bas depuis le rebord : il redescend le long du mur, progressivement.
+func test_climbs_down_wall_from_ledge() -> void:
+	await make_room([WALL], [], Vector3(0.5, 0.0, 0.0))
+	await _jump_at_wall()
+	var start := player.global_position.y
+	player.controls.move = Vector2(0.0, -1.0)
+	await frames(10)
+	assert_eq(player.state, Player.State.WALL)
+	assert_lt(player.global_position.y, start)
+	assert_gt(player.global_position.y, start - 0.5, "descente lente, pas une chute")
+	await settle(120)
+	player.controls.move = Vector2.ZERO
+	assert_true(player.is_grounded())
+	assert_almost_eq(player.global_position.y, 0.0, 0.05)
+
+
+## Saut pendant l'escalade : il lâche le mur et ne le ressaisit pas aussitôt.
+func test_jump_lets_go_of_wall() -> void:
 	await make_room([WALL], [], Vector3(0.5, 0.0, 0.0))
 	await _jump_at_wall()
 	player.controls.move = Vector2(0.0, -1.0)
-	await frames(2)
+	await frames(5)
 	player.controls.move = Vector2.ZERO
-	await frames(10)
-	assert_ne(player.state, Player.State.HANG)
+	await press_jump(2)
+	await frames(5)
+	assert_eq(player.state, Player.State.AIR)
 	await settle()
 	assert_almost_eq(player.global_position.y, 0.0, 0.05)
 
@@ -72,7 +90,7 @@ func test_no_grab_when_holding_down() -> void:
 
 ## Pas de prise sous un plafond : on ne pourrait pas se tenir sur le rebord.
 func test_no_grab_without_room_above() -> void:
-	await make_room([WALL, Rect2(1.0, 4.6, 6.0, 1.0)], [], Vector3(0.5, 0.0, 0.0))
+	await make_room([WALL, Rect2(1.0, 4.0, 6.0, 1.0)], [], Vector3(0.5, 0.0, 0.0))
 	await settle()
 	player.controls.move.x = 1.0
 	player.controls.jump = true
@@ -91,7 +109,7 @@ func test_no_grab_on_tall_wall() -> void:
 
 
 func test_grabs_ledge_facing_left() -> void:
-	await make_room([Rect2(-6.0, 0.0, 4.0, 3.6)], [], Vector3(-0.5, 0.0, 0.0))
+	await make_room([Rect2(-6.0, 0.0, 4.0, 3.0)], [], Vector3(-0.5, 0.0, 0.0))
 	await settle()
 	player.controls.move.x = -1.0
 	player.controls.jump = true

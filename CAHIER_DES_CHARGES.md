@@ -126,7 +126,9 @@ Principes :
 |---|---|---|
 | Marche / course | Accélération et freinage courts ; vitesse constante (pas de course séparée) | M1 |
 | Demi-tour | Le modèle 3D pivote en passant face à la caméra | M1 |
-| Saut | Hauteur variable selon la durée d'appui ; tolérance après le bord (« coyote time ») ; saut mémorisé juste avant de toucher le sol | M1 |
+| Saut | Petit bond réaliste (héros lourdement équipé, < 1 m), hauteur variable selon la durée d'appui ; tolérance après le bord (« coyote time ») ; saut mémorisé juste avant de toucher le sol | M1 |
+| Enjamber | Haut devant un obstacle à mi-hauteur : mouvement progressif (mains, traction, jambes) | M1 |
+| Escalader | Haut devant un grand mur : montée progressive main sur main, bas pour redescendre, saut pour lâcher, se hisser en haut | M1 |
 | Chute | Vitesse de chute plafonnée ; réception lourde au-delà d'une certaine vitesse | M1 |
 | Accroche aux rebords | En chute contre un rebord, le héros s'y agrippe ; haut pour se hisser, bas pour lâcher | M1 |
 | Roulade | Esquive au sol, invulnérable une partie du temps, passe sous les obstacles bas | M1 |

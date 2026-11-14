@@ -10,18 +10,19 @@ extends Resource
 @export var ground_decel: float = 40.0
 ## Freinage d'un demi-tour en pleine course (dérapage d'environ 0,25 s).
 @export var turn_decel: float = 45.0
-@export var air_accel: float = 35.0
-@export var air_decel: float = 18.0
+@export var air_accel: float = 22.0
+@export var air_decel: float = 12.0
 
 @export_group("Saut")
-## Hauteur atteinte (pieds) en gardant le bouton enfoncé.
-@export var jump_height: float = 2.3
+## Hauteur atteinte (pieds) en gardant le bouton enfoncé : un petit bond,
+## le héros est lourdement vêtu et armé.
+@export var jump_height: float = 0.95
 ## Gravité à la montée et à la descente (plus forte : chute plus franche).
 @export var gravity: float = 30.0
 @export var fall_gravity: float = 42.0
 @export var max_fall_speed: float = 20.0
 ## Vitesse de montée plafonnée quand on relâche le saut (saut court).
-@export var jump_cut_speed: float = 3.5
+@export var jump_cut_speed: float = 1.8
 ## Délai après avoir quitté un bord pendant lequel on peut encore sauter.
 @export var coyote_time: float = 0.1
 ## Un saut demandé juste avant de toucher le sol part à la réception.
@@ -40,6 +41,18 @@ extends Resource
 @export var climb_time: float = 0.75
 ## Délai avant de pouvoir se rattraper après avoir lâché un rebord.
 @export var regrab_delay: float = 0.35
+
+@export_group("Obstacles et murs")
+## Hauteurs (au-dessus des pieds) d'un obstacle à enjamber avec haut.
+@export var vault_min_height: float = 0.35
+@export var vault_max_height: float = 1.5
+## Durée de l'enjambement d'un obstacle de 1,2 m (plus court s'il est bas).
+@export var vault_time: float = 0.9
+## Vitesses de montée et de descente le long d'un mur.
+@export var wall_climb_speed: float = 1.1
+@export var wall_descend_speed: float = 1.4
+## Hauteur maximale d'un mur escaladable (dessus au-dessus des pieds).
+@export var wall_climb_max_height: float = 5.5
 
 @export_group("Roulade")
 @export var roll_speed: float = 7.5

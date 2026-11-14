@@ -1,0 +1,56 @@
+extends GutTest
+## Interface de mise au point de la chapelle : boutons « Lumière » et
+## « Quitter » (avec confirmation).
+
+var level: TestChapel
+
+
+func before_each() -> void:
+	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	get_tree().root.add_child(level)
+	level.player.controls.scripted = true
+	await get_tree().process_frame
+
+
+func after_each() -> void:
+	get_tree().paused = false
+	if is_instance_valid(level):
+		get_tree().root.remove_child(level)
+		level.free()
+
+
+func _hud() -> DebugHud:
+	return level.get_node("Hud") as DebugHud
+
+
+func test_light_button_cycles_levels() -> void:
+	var hud := _hud()
+	var env := (level.get_node("WorldEnvironment") as WorldEnvironment).environment
+	var base := env.ambient_light_energy
+	assert_eq(hud.light_button.text, "Lumière : normale")
+	hud.light_button.pressed.emit()
+	assert_eq(level.light_level, 1)
+	assert_eq(hud.light_button.text, "Lumière : forte")
+	assert_gt(env.ambient_light_energy, base)
+	hud.light_button.pressed.emit()
+	assert_eq(hud.light_button.text, "Lumière : maximale")
+	hud.light_button.pressed.emit()
+	assert_eq(level.light_level, 0)
+	assert_almost_eq(env.ambient_light_energy, base, 0.0001, "retour à l'éclairage voulu")
+
+
+func test_buttons_do_not_take_focus() -> void:
+	var hud := _hud()
+	assert_eq(hud.light_button.focus_mode, Control.FOCUS_NONE)
+	assert_eq(hud.quit_button.focus_mode, Control.FOCUS_NONE)
+
+
+func test_quit_button_asks_confirmation_and_pauses() -> void:
+	var hud := _hud()
+	hud.quit_button.pressed.emit()
+	assert_true(hud.quit_dialog.visible)
+	assert_true(get_tree().paused)
+	hud.quit_dialog.get_cancel_button().pressed.emit()
+	await get_tree().process_frame
+	assert_false(hud.quit_dialog.visible)
+	assert_false(get_tree().paused, "Annuler reprend la partie")

@@ -33,9 +33,48 @@ func _process(delta: float) -> void:
 		_flicker[i].light_energy = _flicker_base[i] * (0.86 + 0.08 * sin(t) + 0.06 * sin(t * 2.3 + 0.5))
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"quit"):
-		get_tree().quit()
+# --- Éclairage de mise au point --------------------------------------------
+
+## Nom des niveaux d'éclairage (bouton « Lumière » de l'interface de mise au
+## point) ; 0 = éclairage voulu de la salle.
+const LIGHT_LEVEL_NAMES: Array[String] = ["normale", "forte", "maximale"]
+const LIGHT_AMBIENT_SCALE: Array[float] = [1.0, 2.2, 4.0]
+const LIGHT_EXPOSURE_SCALE: Array[float] = [1.0, 1.25, 1.6]
+const LIGHT_DEBUG_ENERGY: Array[float] = [0.0, 0.8, 1.6]
+
+var light_level: int = 0
+var _base_ambient := -1.0
+var _base_exposure := 1.0
+var _debug_light: DirectionalLight3D
+
+
+## Passe au niveau d'éclairage suivant (en boucle) et le renvoie.
+func cycle_light_level() -> int:
+	set_light_level((light_level + 1) % LIGHT_LEVEL_NAMES.size())
+	return light_level
+
+
+## Éclaircit la salle pour la mise au point : lumière ambiante et exposition
+## relevées, et une lumière de face sans ombre ajoutée.
+func set_light_level(level: int) -> void:
+	light_level = clampi(level, 0, LIGHT_LEVEL_NAMES.size() - 1)
+	var world := get_node_or_null(^"WorldEnvironment") as WorldEnvironment
+	if world != null and world.environment != null:
+		var env := world.environment
+		if _base_ambient < 0.0:
+			_base_ambient = env.ambient_light_energy
+			_base_exposure = env.tonemap_exposure
+		env.ambient_light_energy = _base_ambient * LIGHT_AMBIENT_SCALE[light_level]
+		env.tonemap_exposure = _base_exposure * LIGHT_EXPOSURE_SCALE[light_level]
+	if _debug_light == null:
+		_debug_light = DirectionalLight3D.new()
+		_debug_light.name = "DebugLight"
+		_debug_light.light_color = Color(0.95, 0.92, 0.85)
+		_debug_light.light_volumetric_fog_energy = 0.0
+		add_child(_debug_light)
+		_debug_light.look_at_from_position(Vector3.ZERO, Vector3(0.25, -0.35, -1.0), Vector3.UP)
+	_debug_light.light_energy = LIGHT_DEBUG_ENERGY[light_level]
+	_debug_light.visible = light_level > 0
 
 
 ## Bloc plein (couche Monde). `rect` : position = coin bas gauche, en mètres.
