@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Aide en jeu (2026-11-14)
+
+- Quatrième ligne d'aide dans la chapelle : ranger le Croc (A) avant S quand on est bloqué devant une marche ou un mur ; passer le passage bas en roulade (Maj ou L), qui continue jusqu'à pouvoir se relever.
+- Barres de vie et d'Extase descendues d'une ligne pour ne pas chevaucher l'aide.
+
 ## Correctif : erreur « instance_set_transform … !v.is_finite() » (2026-11-14)
 
 - Le ressort qui anime la boule du fléau du Pénitent divergeait quand une image durait plus d'environ 0,1 s (saccade, fenêtre déplacée ou en arrière-plan) : la boule partait à l'infini, puis les maillons passaient en NaN, et le rendu inondait la console de cette erreur. Il est maintenant intégré par pas fixes de 1/120 s, la chaîne tendue arrête net la boule, et une valeur non finie remet la boule sur sa cible.

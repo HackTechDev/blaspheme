@@ -30,9 +30,10 @@ script = ExtResource("4")
 offset_left = 24.0
 offset_top = 20.0
 offset_right = 1000.0
-offset_bottom = 104.0
+offset_bottom = 140.0
 theme_override_colors/font_color = Color(0.75, 0.7, 0.62, 0.8)
 theme_override_font_sizes/font_size = 18
 text = "Q/D ou ←/→ : marcher   ↑/↓ : vers le fond / vers l'avant   C : marche/course   J : attaquer (en l'air + X : vers le bas)   A : Croc en main/sur le côté   Espace : petit saut   Maj : roulade
 S (Croc sur le côté) : enjamber, escalader, se hisser   X : descendre au rebord, le long du mur   Espace contre un mur : lâcher   X + Espace : traverser   Échap : quitter
-I : parer (orangé ; le rouge s'esquive)   J juste après : contre   J sur un ennemi à genoux : exécution   O : Psaume (moitié de l'Extase)"
+I : parer (orangé ; le rouge s'esquive)   J juste après : contre   J sur un ennemi à genoux : exécution   O : Psaume (moitié de l'Extase)
+Bloqué devant une marche ou un mur ? A pour ranger le Croc, puis S   Passage bas : Maj (ou L) en avançant, la roulade continue jusqu'à pouvoir se relever"

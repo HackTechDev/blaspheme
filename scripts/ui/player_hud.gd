@@ -4,9 +4,9 @@ extends CanvasLayer
 ## s'efface), jauge d'Extase (marque du coût du Psaume), et fondu au noir à
 ## la mort puis au retour à la vie.
 
-const BAR_POSITION := Vector2(24.0, 96.0)
+const BAR_POSITION := Vector2(24.0, 150.0)
 const BAR_SIZE := Vector2(320.0, 14.0)
-const EXTASE_POSITION := Vector2(24.0, 116.0)
+const EXTASE_POSITION := Vector2(24.0, 170.0)
 const EXTASE_SIZE := Vector2(240.0, 10.0)
 const FADE_TIME := 0.45
 
