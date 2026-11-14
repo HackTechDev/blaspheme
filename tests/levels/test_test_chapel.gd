@@ -39,8 +39,11 @@ func test_nave_can_be_crossed_on_foot() -> void:
 	get_tree().root.add_child(level)
 	level.player.controls.scripted = true
 	level.player.running = true
-	# Croc rangé : arme en main, il s'arrêterait avant la marche.
+	# Croc rangé : arme en main, il s'arrêterait avant la marche. Ennemis
+	# retirés : le Pénitent de la nef barrerait le passage (on teste la salle).
 	level.player.armed = false
+	for enemy in get_tree().get_nodes_in_group(&"enemies"):
+		enemy.queue_free()
 	for i in 30:
 		await get_tree().physics_frame
 	level.player.controls.move.x = 1.0

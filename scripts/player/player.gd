@@ -48,6 +48,10 @@ enum State { GROUND, AIR, HANG, CLIMB, ROLL, RECOVER, VAULT, WALL, ATTACK, HURT,
 const MASK_WORLD := 1
 const MASK_PLATFORMS := 2
 const MASK_ENEMIES := 8
+## Couche du corps du héros (bloque les ennemis), distincte de la couche
+## « Joueur » que visent les coups des ennemis : la roulade la retire pour
+## passer à travers eux sans devenir intouchable.
+const LAYER_BODY := 7
 ## Types d'attaque hors enchaînement (0 à 2).
 const ATTACK_AIR := 3
 const ATTACK_DOWN := 4
@@ -286,6 +290,7 @@ func _physics_process(delta: float) -> void:
 		State.RECOVER:
 			_update_recover(delta)
 	_clamp_depth()
+	_update_body_blocking()
 	_update_model(delta)
 
 
@@ -336,6 +341,32 @@ func _block_weapon_at_walls(delta: float) -> void:
 		return
 	var allowed := maxf(wall - WEAPON_CLEARANCE, 0.0) / delta
 	velocity.x = facing * minf(absf(velocity.x), allowed)
+
+
+## Corps du héros et corps des ennemis se bloquent, sauf pendant la roulade
+## (on passe à travers eux) et une fois mort. Les coups, eux, sont des
+## requêtes de forme qui ignorent ces collisions.
+func _update_body_blocking() -> void:
+	var solid := state != State.ROLL and state != State.DEAD
+	# Fin de roulade dans un ennemi : solide seulement une fois sorti.
+	if solid and not get_collision_layer_value(LAYER_BODY) and _overlaps(MASK_ENEMIES, global_position):
+		return
+	if get_collision_layer_value(LAYER_BODY) != solid:
+		set_collision_layer_value(LAYER_BODY, solid)
+		set_collision_mask_value(4, solid)
+
+
+## Pas de héros posé sur la tête d'un ennemi : il glisse à côté.
+func _slide_off_enemies() -> void:
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		var enemy := hit.get_collider() as Enemy
+		if enemy != null and hit.get_normal().y > 0.3:
+			var side := signf(global_position.x - enemy.global_position.x)
+			velocity.x = (side if side != 0.0 else -facing) * 3.0
+			velocity.y = minf(velocity.y, 0.0)
+			state = State.AIR
+			return
 
 
 ## Garde le héros dans la profondeur praticable de la salle.
@@ -514,6 +545,7 @@ func _update_move(delta: float, dodge_pressed: bool, down_pressed: bool) -> void
 	else:
 		state = State.AIR
 		_try_grab_ledge()
+	_slide_off_enemies()
 
 
 func _land(speed: float) -> void:

@@ -134,6 +134,7 @@ quit={
 3d_physics/layer_4="Ennemis"
 3d_physics/layer_5="Interactables"
 3d_physics/layer_6="Dangers"
+3d_physics/layer_7="Corps du joueur"
 
 [physics]
 

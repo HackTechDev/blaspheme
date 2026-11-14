@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## Corps en collision (2026-11-14)
+
+- Le héros et les ennemis ne se traversent plus : leurs corps se bloquent. Les armes, elles, touchent toujours les corps.
+- La roulade passe à travers les ennemis (pour esquiver derrière eux) ; si elle finit dans un ennemi, le héros en sort avant de redevenir solide.
+- Retombé sur un ennemi, le héros glisse à côté au lieu de tenir sur sa tête. À une autre profondeur, on passe à côté de l'ennemi.
+- 3 tests (148 en tout).
+
 ## Profondeur et nouvelles touches (2026-11-14)
 
 - Déplacement en profondeur, comme dans *Golden Axe* : flèche haut vers le fond, flèche bas vers l'avant (stick gauche et croix haut / bas à la manette), à 60 % de la vitesse de l'allure, dans toute la profondeur du sol (de -2,5 m à +1,2 m). Le héros reste de profil.

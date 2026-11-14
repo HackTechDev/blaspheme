@@ -141,13 +141,52 @@ func test_roll_cancels_attack_recovery() -> void:
 	assert_eq(player.state, Player.State.ROLL)
 
 
-## Le héros traverse les ennemis (on passe derrière eux en roulant).
-func test_player_passes_through_enemies() -> void:
+## Les corps se bloquent : le héros ne traverse un ennemi qu'en roulant ; à
+## une autre profondeur, il passe à côté.
+func test_bodies_block_except_when_rolling() -> void:
 	await make_room()
 	player.running = true
-	var enemy := await add_penitent(Vector3(2.0, 0.0, 0.0), 1.0)
-	enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	var enemy := make_passive(await add_penitent(Vector3(2.0, 0.0, 0.0), 1.0))
 	await settle()
 	player.controls.move.x = 1.0
 	await frames(70)
-	assert_gt(player.global_position.x, 3.0)
+	assert_lt(player.global_position.x, enemy.global_position.x - 0.5, "arrêté par l'ennemi")
+	await press_dodge()
+	await frames(40)
+	assert_gt(player.global_position.x, enemy.global_position.x + 0.5, "passé en roulant")
+	player.controls.move.x = 0.0
+
+
+func test_bodies_pass_at_other_depth() -> void:
+	await make_room()
+	player.running = true
+	make_passive(await add_penitent(Vector3(2.0, 0.0, -1.0), 1.0))
+	await settle()
+	player.controls.move.x = 1.0
+	await frames(70)
+	assert_gt(player.global_position.x, 3.0, "décalé en profondeur : il passe à côté")
+
+
+## Retombé sur un ennemi, le héros glisse à côté de lui.
+func test_does_not_stand_on_enemy() -> void:
+	await make_room([], [], Vector3(2.0, 3.0, 0.0))
+	var enemy := make_passive(await add_penitent(Vector3(2.05, 0.0, 0.0), 1.0))
+	await frames(90)
+	assert_true(player.is_grounded())
+	assert_lt(player.global_position.y, 0.1, "au sol, pas sur sa tête")
+	assert_gt(absf(player.global_position.x - enemy.global_position.x), 0.5)
+
+
+## Roulade terminée dans un ennemi : le héros reste traversant jusqu'à en
+## sortir.
+func test_roll_ending_inside_enemy_stays_passable() -> void:
+	await make_room()
+	make_passive(await add_penitent(Vector3(0.6, 0.0, 0.0), 1.0))
+	await settle()
+	player.teleport(Vector3(0.6, 0.05, 0.0))
+	await press_dodge()
+	player.controls.move.x = 0.0
+	await frames(2)
+	assert_false(player.get_collision_layer_value(Player.LAYER_BODY))
+	await frames(60)
+	assert_true(player.get_collision_layer_value(Player.LAYER_BODY), "solide une fois sorti")

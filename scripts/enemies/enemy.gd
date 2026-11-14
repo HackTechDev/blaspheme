@@ -7,7 +7,8 @@ extends CharacterBody3D
 ## réaction), poursuite, préparation annoncée (pose, puis éclat orangé si
 ## l'attaque se pare, rouge sinon), coup, retour (moment de punir). Paré, il
 ## est déséquilibré ; un contre l'étourdit (à genoux) : le héros peut alors
-## l'exécuter. Le héros le traverse (pas de collision entre eux).
+## l'exécuter. Son corps et celui du héros se bloquent (sauf quand le héros
+## roule : il passe à travers) ; les coups ignorent ces collisions.
 ##
 ## Profondeur : en poursuite, il se met sur la même ligne que le héros
 ## (écart de profondeur sous `LANE`) avant d'attaquer ; ses coups ne portent
@@ -37,8 +38,8 @@ const EYE_HEIGHT := 1.4
 const EXECUTION_TIMEOUT := 3.0
 ## Écart de profondeur (m) sous lequel il est sur la ligne du héros.
 const LANE := 0.3
-## En poursuite, plus près du héros que cela (il le traverse, après une
-## ruée ou une roulade du héros), il recule avant d'attaquer.
+## En poursuite, plus près du héros que cela (après une roulade du héros à
+## travers lui), il recule avant d'attaquer.
 const MIN_GAP := 0.8
 ## Recul quand son attaque est parée (m/s, vers l'arrière).
 const PARRIED_PUSH := 2.5
