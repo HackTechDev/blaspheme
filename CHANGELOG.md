@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Grimpe et descente plus rapides (2026-11-14)
+
+- Montée et descente le long d'un mur deux fois plus rapides (2,2 et 2,8 m/s au lieu de 1,1 et 1,4, avant l'accélération de 30 % de la chapelle) : le grand mur se grimpe en environ 1,6 s au lieu de 3 s.
+- Se hisser sur un rebord ou s'y laisser pendre : 0,45 s au lieu de 0,75 ; enjamber : 0,55 s au lieu de 0,9.
+- Tests d'escalade ajustés à ce rythme (toujours progressif, sans téléportation).
+
 ## Jeu plus rapide (2026-11-14)
 
 - Tout le jeu tourne 30 % plus vite dans la chapelle : déplacements, sauts, combat et animations du héros comme des ennemis (par exemple, course du héros à environ 7,2 m/s, poursuite du Desservant à 3,9 m/s). Les distances ne changent pas ; les annonces des ennemis et la fenêtre de parade raccourcissent d'autant.

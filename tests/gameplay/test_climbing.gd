@@ -39,7 +39,7 @@ func test_vault_is_smooth() -> void:
 	while player.state == Player.State.VAULT and frames_in_vault < 120:
 		await frames(1)
 		frames_in_vault += 1
-		assert_lt(player.global_position.distance_to(previous), 0.12, "pas de téléportation")
+		assert_lt(player.global_position.distance_to(previous), 0.2, "pas de téléportation")
 		assert_gte(player.global_position.x, previous.x - 0.02, "pas de recul visible")
 		previous = player.global_position
 	assert_gt(frames_in_vault, 30, "au moins une demi-seconde")
@@ -100,7 +100,7 @@ func test_climbs_tall_wall_progressively() -> void:
 	await frames(30)
 	var climbed := player.global_position.y
 	assert_gt(climbed, 0.3, "il monte")
-	assert_lt(climbed, 1.0, "lentement (habillé lourdement)")
+	assert_lt(climbed, 1.5, "progressivement, pas d'un bond")
 	assert_almost_eq(player.global_position.x, TALL_WALL.position.x - Player.RADIUS - 0.02, 0.01)
 	await frames_until(func() -> bool: return player.is_grounded(), 300)
 	player.controls.move = Vector2.ZERO

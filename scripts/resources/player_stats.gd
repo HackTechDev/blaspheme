@@ -42,8 +42,8 @@ extends Resource
 @export_group("Rebords")
 ## Vitesse de montée maximale pour s'agripper (proche du sommet du saut).
 @export var grab_max_rise: float = 2.0
-## Durée pour se hisser sur un rebord.
-@export var climb_time: float = 0.75
+## Durée pour se hisser sur un rebord (et pour s'y laisser pendre).
+@export var climb_time: float = 0.45
 ## Délai avant de pouvoir se rattraper après avoir lâché un rebord.
 @export var regrab_delay: float = 0.35
 
@@ -52,10 +52,10 @@ extends Resource
 @export var vault_min_height: float = 0.35
 @export var vault_max_height: float = 1.5
 ## Durée de l'enjambement d'un obstacle de 1,2 m (plus court s'il est bas).
-@export var vault_time: float = 0.9
+@export var vault_time: float = 0.55
 ## Vitesses de montée et de descente le long d'un mur.
-@export var wall_climb_speed: float = 1.1
-@export var wall_descend_speed: float = 1.4
+@export var wall_climb_speed: float = 2.2
+@export var wall_descend_speed: float = 2.8
 ## Hauteur maximale d'un mur escaladable (dessus au-dessus des pieds).
 @export var wall_climb_max_height: float = 5.5
 
