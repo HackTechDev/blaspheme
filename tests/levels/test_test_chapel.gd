@@ -38,6 +38,7 @@ func test_nave_can_be_crossed_on_foot() -> void:
 	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
 	get_tree().root.add_child(level)
 	level.player.controls.scripted = true
+	level.player.running = true
 	for i in 30:
 		await get_tree().physics_frame
 	level.player.controls.move.x = 1.0

@@ -58,3 +58,29 @@ func test_roll_completes_a_full_turn() -> void:
 	model.roll_progress = 1.0
 	model._process(1.0 / 60.0)
 	assert_almost_eq(wrapf(body.rotation.x, -PI, PI), 0.0, 0.01)
+
+
+## Croc rangé : il rejoint le côté (hanche droite) ; sorti : la main.
+func test_sword_goes_to_side_when_unarmed() -> void:
+	model.armed = false
+	for i in 40:
+		model._process(1.0 / 60.0)
+	var side := model.sword_transform()
+	assert_almost_eq(side.origin.distance_to(CaptiveModel.sword_side.origin), 0.0, 0.01)
+	model.armed = true
+	for i in 40:
+		model._process(1.0 / 60.0)
+	assert_gt(model.sword_transform().origin.distance_to(CaptiveModel.sword_side.origin), 0.2)
+
+
+## Escalade : jambes bien pliées (genoux fléchis d'au moins 0,7 rad).
+func test_wall_pose_bends_legs() -> void:
+	model.wall_climbing = true
+	model.ledge = Vector3(0.0, 2.5, -0.32)
+	var knee_l := model.get_node("Body/Hips/LegL/Knee") as Node3D
+	var knee_r := model.get_node("Body/Hips/LegR/Knee") as Node3D
+	for i in 90:
+		model.wall_travel += 0.02
+		model._process(1.0 / 60.0)
+		if i >= 30:
+			assert_lt(maxf(knee_l.rotation.x, knee_r.rotation.x), -0.7)

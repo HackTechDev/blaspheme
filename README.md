@@ -17,18 +17,20 @@ godot --path . tools/screenshots.tscn -- /tmp/captures   # captures d'écran de 
 
 | Action | Clavier (AZERTY) | Manette |
 |---|---|---|
-| Courir | Q / D, ← / → | Stick gauche, croix |
+| Marcher | Q / D, ← / → | Stick gauche, croix |
+| Basculer marche / course | C | Clic stick gauche |
+| Croc en main / porté sur le côté (sur le côté pour enjamber et escalader ; pas de sortie trop près d'un mur) | A | Y |
 | Sauter (petit bond, tenir = un peu plus haut) | Espace, K | A |
 | Roulade (esquive) | Maj gauche, L | B |
-| Enjamber un obstacle à mi-hauteur (devant lui) | Z, ↑ | Haut |
-| Escalader un grand mur (devant lui) / se hisser sur un rebord | Z, ↑ (ou saut, suspendu) | Haut |
+| Enjamber un obstacle à mi-hauteur (devant lui, Croc sur le côté) | Z, ↑ | Haut |
+| Escalader un grand mur (devant lui, Croc sur le côté) / se hisser sur un rebord | Z, ↑ (ou saut, suspendu) | Haut |
 | Redescendre le long du mur (agrippé ou suspendu) | S, ↓ | Bas |
 | Lâcher le mur | Espace | A |
 | Se laisser pendre au bord d'un mur (debout au bord) | S, ↓ | Bas |
 | Traverser une plateforme vers le bas | S + Espace | Bas + A |
 | Quitter (avec confirmation) | Échap, bouton « Quitter » | Select |
 
-Mise au point : le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale).
+Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale).
 
 Les touches sont définies par position physique : sur un clavier QWERTY, ZQSD devient WASD.
 

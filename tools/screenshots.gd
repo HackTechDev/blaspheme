@@ -4,7 +4,8 @@ extends Node
 ## Avec « turn » : suite d'images d'un demi-tour en pleine course ; avec
 ## « descend » : descente du haut d'un mur jusqu'à pendre au rebord ; avec
 ## « climb » : enjambement du sarcophage puis escalade du grand mur ; avec
-## « light » : les trois niveaux du bouton « Lumière ».
+## « light » : les trois niveaux du bouton « Lumière » ; avec « walk » :
+## marche, Croc rangé sur le côté puis sorti.
 
 var level: TestChapel
 var out_dir := "user://screenshots"
@@ -38,6 +39,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if mode == "climb":
 		_climb_sequence()
+		return
+	if mode == "walk":
+		_walk_sequence()
 		return
 	if mode == "light":
 		_light_sequence()
@@ -166,6 +170,7 @@ func _climb_sequence() -> void:
 		p.teleport(Vector3(11.5, 0.0, 0.0), 1.0)
 		level.camera.snap()
 		level.set_light_level(2)
+		p.armed = false
 	if frame == 30:
 		c.move.y = 1.0
 	if frame == 32:
@@ -193,4 +198,42 @@ func _light_sequence() -> void:
 			level.cycle_light_level()
 			(level.get_node("Hud") as DebugHud)._refresh_light()
 	if frame == 100:
+		get_tree().quit()
+
+
+## Gros plan : marche (Croc en main), arrêt, Croc rangé sur le côté, marche,
+## course.
+func _walk_sequence() -> void:
+	var p := level.player
+	var c := p.controls
+	if frame == 2:
+		level.camera.distance = 4.5
+		level.camera.elevation = 0.3
+		level.camera.height = 1.0
+		level.camera.look_ahead = 0.0
+		level.camera.follow_rate = 30.0
+		level.set_light_level(2)
+	if frame == 20:
+		c.move.x = 1.0
+	if frame >= 40 and frame <= 70 and frame % 6 == 4:
+		_shot("walk_%03d" % frame)
+	if frame == 72:
+		c.move.x = 0.0
+	if frame == 90:
+		c.weapon_toggle = true
+	if frame == 91:
+		c.weapon_toggle = false
+	if frame == 115:
+		_shot("sheathed_115")
+	if frame == 116:
+		c.move.x = 1.0
+	if frame >= 130 and frame <= 160 and frame % 6 == 4:
+		_shot("walk_side_%03d" % frame)
+	if frame == 170:
+		c.run_toggle = true
+	if frame == 171:
+		c.run_toggle = false
+	if frame >= 190 and frame <= 205 and frame % 5 == 0:
+		_shot("run_%03d" % frame)
+	if frame == 206:
 		get_tree().quit()

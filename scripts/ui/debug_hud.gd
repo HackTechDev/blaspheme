@@ -1,8 +1,8 @@
 class_name DebugHud
 extends CanvasLayer
-## Interface de mise au point : aide des commandes, bouton « Lumière » (fait
-## défiler les niveaux d'éclairage de la salle) et bouton « Quitter » (avec
-## confirmation, aussi sur Échap).
+## Interface de mise au point : aide des commandes, état du héros (allure,
+## Croc), bouton « Lumière » (fait défiler les niveaux d'éclairage de la
+## salle) et bouton « Quitter » (avec confirmation, aussi sur Échap).
 ##
 ## Les boutons ne prennent pas le focus : Espace et les flèches restent au
 ## héros.
@@ -10,12 +10,16 @@ extends CanvasLayer
 var light_button: Button
 var quit_button: Button
 var quit_dialog: ConfirmDialog
+var status_label: Label
 var _room: Room
+var _player: Player
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_room = get_parent() as Room
+	if _room != null:
+		_player = _room.get_node_or_null(^"Player") as Player
 	var bar := HBoxContainer.new()
 	bar.name = "Buttons"
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -29,9 +33,29 @@ func _ready() -> void:
 	bar.add_child(light_button)
 	quit_button = _button("Quitter", ask_quit)
 	bar.add_child(quit_button)
+	status_label = Label.new()
+	status_label.name = "Status"
+	status_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	status_label.offset_left = -360.0
+	status_label.offset_right = -20.0
+	status_label.offset_top = 56.0
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	status_label.add_theme_font_size_override("font_size", 16)
+	status_label.add_theme_color_override("font_color", Color(0.85, 0.78, 0.62))
+	add_child(status_label)
 	quit_dialog = ConfirmDialog.for_quit(self)
 	add_child(quit_dialog)
 	_refresh_light()
+
+
+func _process(_delta: float) -> void:
+	if _player != null:
+		status_label.text = status_text(_player)
+
+
+## « Marche · Croc en main », « Course · Croc sur le côté »…
+static func status_text(player: Player) -> String:
+	return "%s · Croc %s" % ["Course" if player.running else "Marche", "en main" if player.armed else "sur le côté"]
 
 
 func _unhandled_input(event: InputEvent) -> void:

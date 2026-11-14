@@ -36,6 +36,11 @@ func make_room(blocks: Array[Rect2] = [], platforms: Array[Rect2] = [], spawn: V
 	player = PLAYER_SCENE.instantiate() as Player
 	player.controls.scripted = true
 	room.add_child(player)
+	# Les tests de déplacement partent en course, le Croc sur le côté (mains
+	# libres pour enjamber et escalader) ; `test_walk_and_weapon.gd` vérifie
+	# l'allure et l'arme par défaut.
+	player.running = true
+	player.armed = false
 	player.teleport(spawn)
 	await frames(2)
 	return player
@@ -72,3 +77,12 @@ func press_dodge() -> void:
 	player.controls.dodge = true
 	await frames(1)
 	player.controls.dodge = false
+
+
+## Appuie sur une bascule de `controls` (« run_toggle », « weapon_toggle »)
+## pendant une image.
+func press_toggle(field: StringName) -> void:
+	player.controls.set(field, true)
+	await frames(1)
+	player.controls.set(field, false)
+	await frames(1)

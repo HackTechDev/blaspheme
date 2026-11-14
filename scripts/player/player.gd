@@ -17,6 +17,12 @@ signal vaulted
 ## Le héros commence à escalader un mur.
 signal wall_climb_started
 signal rolled
+## Le Croc passe en main (`armed`) ou sur le côté.
+signal weapon_toggled(armed: bool)
+## Le Croc ne peut pas être sorti : un mur est trop proche.
+signal weapon_blocked
+## Allure basculée (marche / course).
+signal run_toggled(running: bool)
 
 enum State { GROUND, AIR, HANG, CLIMB, ROLL, RECOVER, VAULT, WALL }
 
@@ -49,6 +55,11 @@ const OBSTACLE_REACH := 0.6
 ## Distance maximale au bord (depuis le centre des pieds) pour se laisser
 ## pendre en appuyant sur bas.
 const EDGE_REACH := 0.7
+## Place devant le héros (depuis son centre) qu'il faut pour sortir le Croc
+## (bras tendu et lame de 0,9 m).
+const WEAPON_CLEARANCE := 1.2
+## Hauteurs (au-dessus des pieds) où cette place est vérifiée.
+const WEAPON_HEIGHTS: Array[float] = [0.5, 1.0, 1.5]
 ## Seuil du stick pour une direction franche.
 const DEADZONE := 0.2
 
@@ -58,9 +69,16 @@ var controls := PlayerControls.new()
 var state: State = State.AIR
 ## 1 vers la droite (+X), -1 vers la gauche.
 var facing: float = 1.0
+## Allure : marche par défaut, course basculée par C.
+var running: bool = false
+## Le Croc en main (par défaut) ; porté sur le côté, les mains sont libres
+## pour enjamber et escalader.
+var armed: bool = true
 
 var _jump_held := false
 var _dodge_held := false
+var _run_held := false
+var _weapon_held := false
 var _up_held := false
 var _down_held := false
 var _jump_buffer := 0.0
@@ -133,8 +151,17 @@ func _physics_process(delta: float) -> void:
 	var down := controls.move.y < -0.5
 	var up_pressed := up and not _up_held
 	var down_pressed := down and not _down_held
+	var run_pressed := controls.run_toggle and not _run_held
+	var weapon_pressed := controls.weapon_toggle and not _weapon_held
 	_jump_held = controls.jump
 	_dodge_held = controls.dodge
+	_run_held = controls.run_toggle
+	_weapon_held = controls.weapon_toggle
+	if run_pressed:
+		running = not running
+		run_toggled.emit(running)
+	if weapon_pressed:
+		toggle_weapon()
 	_up_held = up
 	_down_held = down
 
@@ -168,6 +195,38 @@ func _physics_process(delta: float) -> void:
 	_update_model(delta)
 
 
+## Range le Croc sur le côté ou le sort. Pas pendant une escalade (mains
+## prises) ; pas de sortie si un mur est trop proche (la lame le heurterait).
+func toggle_weapon() -> void:
+	if state != State.GROUND and state != State.AIR:
+		Sfx.play_at(&"denied", global_position, -12.0)
+		return
+	if not armed and not can_draw_weapon():
+		weapon_blocked.emit()
+		Sfx.play_at(&"denied", global_position, -12.0)
+		return
+	armed = not armed
+	weapon_toggled.emit(armed)
+	Sfx.play_at(&"select", global_position + Vector3.UP, -12.0)
+
+
+## Vrai s'il y a la place de sortir le Croc : rien de solide devant le héros
+## sur `WEAPON_CLEARANCE`, aux hauteurs `WEAPON_HEIGHTS`.
+func can_draw_weapon() -> bool:
+	var space := get_world_3d().direct_space_state
+	for h in WEAPON_HEIGHTS:
+		var from := global_position + Vector3(0.0, h, 0.0)
+		var query := PhysicsRayQueryParameters3D.create(from, from + Vector3(facing * WEAPON_CLEARANCE, 0.0, 0.0), MASK_WORLD, [get_rid()])
+		if not space.intersect_ray(query).is_empty():
+			return false
+	return true
+
+
+## Vitesse au sol de l'allure choisie.
+func move_speed() -> float:
+	return stats.run_speed if running else stats.walk_speed
+
+
 ## Vrai pendant la fenêtre d'invulnérabilité de la roulade.
 func is_invulnerable() -> bool:
 	return state == State.ROLL and _roll_t >= stats.roll_iframes_start and _roll_t <= stats.roll_iframes_end
@@ -197,7 +256,7 @@ func _update_move(delta: float, dodge_pressed: bool, down_pressed: bool) -> void
 	var input_x := controls.move.x if absf(controls.move.x) > DEADZONE else 0.0
 	if input_x != 0.0:
 		facing = signf(input_x)
-	var target := input_x * stats.run_speed
+	var target := input_x * move_speed()
 	var accel: float
 	if on_floor:
 		accel = stats.ground_accel if target != 0.0 else stats.ground_decel
@@ -209,8 +268,9 @@ func _update_move(delta: float, dodge_pressed: bool, down_pressed: bool) -> void
 	velocity.x = move_toward(velocity.x, target, accel * delta)
 
 	# Haut devant un obstacle : l'enjamber s'il arrive à mi-hauteur, sinon
-	# escalader le mur (aussi en l'air, en sautant contre le mur).
-	if controls.move.y > 0.5 and controls.move.x * facing >= -DEADZONE:
+	# escalader le mur (aussi en l'air, en sautant contre le mur). Il faut les
+	# mains libres : le Croc porté sur le côté.
+	if not armed and controls.move.y > 0.5 and controls.move.x * facing >= -DEADZONE:
 		if on_floor:
 			var obstacle := find_obstacle(facing)
 			if not obstacle.is_empty():
@@ -223,7 +283,7 @@ func _update_move(delta: float, dodge_pressed: bool, down_pressed: bool) -> void
 
 	# Bas au bord d'un mur : s'accroupir et se laisser pendre au rebord. Bas
 	# avec saut reste « traverser la plateforme ».
-	if on_floor and down_pressed and not controls.jump:
+	if on_floor and down_pressed and not controls.jump and not armed:
 		var below := find_ledge_below()
 		if not below.is_empty():
 			_start_climb_down(below)
@@ -319,7 +379,7 @@ func _standing_on_platform() -> bool:
 # --- Rebords ---------------------------------------------------------------
 
 func _try_grab_ledge() -> void:
-	if velocity.y > stats.grab_max_rise or _regrab_timer > 0.0:
+	if velocity.y > stats.grab_max_rise or _regrab_timer > 0.0 or armed:
 		return
 	if controls.move.y < -0.5 or controls.move.x * facing < -DEADZONE:
 		return
@@ -733,6 +793,7 @@ func _update_model(delta: float) -> void:
 	_model.turn_rate = _turn_vel * PI / 2.0
 	_model.drive = clampf(_accel_x * forward_x / stats.ground_accel, -1.0, 1.0) if state == State.GROUND else 0.0
 	_model.move_ratio = clampf(absf(velocity.x) / stats.run_speed, 0.0, 1.0) if state == State.GROUND else 0.0
+	_model.armed = armed
 	_model.airborne = state == State.AIR
 	_model.vertical_speed = velocity.y
 	_model.hanging = state == State.HANG

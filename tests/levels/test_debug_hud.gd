@@ -54,3 +54,13 @@ func test_quit_button_asks_confirmation_and_pauses() -> void:
 	await get_tree().process_frame
 	assert_false(hud.quit_dialog.visible)
 	assert_false(get_tree().paused, "Annuler reprend la partie")
+
+
+func test_status_shows_gait_and_weapon() -> void:
+	var hud := _hud()
+	await get_tree().process_frame
+	assert_eq(hud.status_label.text, "Marche · Croc en main")
+	level.player.running = true
+	level.player.armed = false
+	await get_tree().process_frame
+	assert_eq(hud.status_label.text, "Course · Croc sur le côté")

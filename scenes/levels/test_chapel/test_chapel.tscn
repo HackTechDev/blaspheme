@@ -24,5 +24,5 @@ offset_right = 1000.0
 offset_bottom = 80.0
 theme_override_colors/font_color = Color(0.75, 0.7, 0.62, 0.8)
 theme_override_font_sizes/font_size = 18
-text = "Q/D ou ←/→ : courir   Espace : petit saut   Maj : roulade   Z/↑ : enjamber, escalader, se hisser
-S/↓ : descendre au rebord, le long du mur   Espace contre un mur : lâcher   S + Espace : traverser   Échap : quitter"
+text = "Q/D ou ←/→ : marcher   C : marche/course   A : Croc en main/sur le côté   Espace : petit saut   Maj : roulade
+Z/↑ (Croc sur le côté) : enjamber, escalader, se hisser   S/↓ : descendre au rebord, le long du mur   Espace contre un mur : lâcher   S + Espace : traverser   Échap : quitter"

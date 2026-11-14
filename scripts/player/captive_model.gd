@@ -4,7 +4,8 @@ extends Node3D
 ##
 ## Squelette, IK des bras et outils d'images clés repris de `SoldierModel`
 ## (projet *Commando*) ; silhouette gothique : cage de fer verrouillée sur la
-## tête, manteau en lambeaux, chaînes rivées, le Croc (lame-crochet) à la main.
+## tête, manteau en lambeaux, chaînes rivées, le Croc (lame-crochet) à la main
+## ou porté sur le côté.
 ## Le modèle regarde vers -Z, pieds à l'origine. L'animation est procédurale :
 ## chaque image, une pose cible (`Pose`) est calculée selon l'état, puis les
 ## articulations la rejoignent avec un lissage.
@@ -23,9 +24,10 @@ const HANG_POLE := Vector3(1.0, 0.2, 0.6)
 ## Le Croc dans la main droite : inclinaison de la lame par rapport à
 ## l'avant-bras (vers l'avant).
 const SWORD_TILT := 1.15
-## Le Croc rangé dans le dos (repère du torse), poignée à l'épaule droite,
-## lame en travers vers la hanche gauche.
-static var sword_back := Transform3D(Basis.from_euler(Vector3(0.0, 0.0, -0.55)), Vector3(0.18, 0.62, 0.2))
+## Le Croc porté sur le côté (repère du torse) : poignée à la ceinture, sur
+## la hanche droite, lame vers le bas et l'arrière, un peu écartée de la
+## cuisse.
+static var sword_side := Transform3D(Basis.from_euler(Vector3(-0.22, 0.0, 0.1)), Vector3(0.25, 0.08, 0.04))
 const SHEATH_TIME := 0.22
 ## Cadence de la course (rad/s) à pleine vitesse (5,5 m/s : environ 2,9 m par cycle).
 const RUN_PHASE_RATE := 12.0
@@ -88,6 +90,8 @@ const RECOVER_LEAN: Array[float] = [-0.3, -0.6, -0.4, -0.1]
 
 ## Vitesse au sol, de 0 (arrêt) à 1 (course).
 var move_ratio: float = 0.0
+## Le Croc en main ; sinon porté sur le côté.
+var armed: bool = true
 ## Vitesse de rotation du demi-tour (rad/s, signe de la rotation autour de Y) :
 ## la tête et les épaules devancent le corps.
 var turn_rate: float = 0.0
@@ -250,7 +254,11 @@ func _pose_ground(p: Pose, delta: float) -> void:
 	_play_steps(r)
 	var s := sin(_phase)
 	var c := cos(_phase)
-	var swing := 0.8 * r * (1.0 - 0.8 * brake)
+	# Foulée : déjà ample à la marche (environ 1/3 de la vitesse de course),
+	# plus longue en courant ; genou peu levé à la marche.
+	var gait := minf(r * 4.0, 1.0)
+	var swing := (0.45 + 0.35 * r) * gait * (1.0 - 0.8 * brake)
+	var lift := lerpf(1.0, 1.8, r)
 	var idle := 1.0 - r
 	# Pivot du demi-tour : le corps s'abaisse un peu pendant la rotation.
 	var pivot := clampf(absf(turn_rate) / 15.0, 0.0, 1.0)
@@ -259,7 +267,7 @@ func _pose_ground(p: Pose, delta: float) -> void:
 	var bend := _knee_bend(dip)
 	p.hips_y = HIP_HEIGHT - dip + absf(s) * 0.05 * r
 	p.thigh = Vector2(s * swing + 0.2 * idle + bend, -s * swing - 0.14 * idle + bend)
-	p.knee = Vector2(-maxf(-c, 0.0) * swing * 1.8 - 0.2 * idle - 2.0 * bend, -maxf(c, 0.0) * swing * 1.8 - 0.06 * idle - 2.0 * bend)
+	p.knee = Vector2(-maxf(-c, 0.0) * swing * lift - 0.2 * idle - 2.0 * bend, -maxf(c, 0.0) * swing * lift - 0.06 * idle - 2.0 * bend)
 	p.spread = Vector2(-0.05, 0.05) * idle
 	var breath := sin(_time * 1.6) * 0.015
 	# Dérapage : jambe avant tendue devant, jambe arrière fléchie.
@@ -368,17 +376,23 @@ func _pose_vault(p: Pose, t: float) -> void:
 
 
 ## Escalade d'un mur, face au mur : les mains se posent l'une au-dessus de
-## l'autre, les pieds cherchent appui en alternance ; à l'arrêt, le héros
-## reste agrippé (léger balancement).
+## l'autre ; jambes bien pliées, genoux écartés, une jambe remonte chercher
+## une prise pendant que l'autre pousse, pieds contre la paroi. À l'arrêt, le
+## héros reste agrippé (léger balancement).
 func _pose_wall(p: Pose) -> void:
 	var phase := wall_travel / WALL_STRIDE * TAU
 	var s := sin(phase)
 	var c := cos(phase)
-	p.body_pos = Vector3(0.0, 0.0, -0.06)
-	p.lean = -0.08
-	p.thigh = Vector2(0.55 + 0.4 * s, 0.55 - 0.4 * s)
-	p.knee = Vector2(-1.0 - 0.45 * s, -1.0 + 0.45 * s)
-	p.hips_y = HIP_HEIGHT - 0.12
+	# Bassin écarté de la paroi pour que les genoux pliés y tiennent, buste
+	# penché vers le mur.
+	p.body_pos = Vector3(0.0, 0.0, 0.1)
+	p.lean = -0.15
+	p.hips_y = HIP_HEIGHT - 0.05
+	# Cuisses de 0,5 à 1,2 rad vers le mur ; tibia presque vertical (genou
+	# replié d'autant), pied sous le genou contre la paroi.
+	p.thigh = Vector2(0.85 + 0.35 * s, 0.85 - 0.35 * s)
+	p.knee = Vector2(-p.thigh.x - 0.25 - 0.15 * maxf(c, 0.0), -p.thigh.y - 0.25 - 0.15 * maxf(-c, 0.0))
+	p.spread = Vector2(-0.18, 0.18)
 	p.head = Vector2(0.35, 0.0)
 	# Mains sur la face du mur (repère du modèle), jamais au-dessus du rebord.
 	var wall_z := ledge.z
@@ -462,13 +476,14 @@ func _apply(p: Pose, delta: float) -> void:
 		goal += p.coat_swing
 		_flaps[i].rotation.x = lerp_angle(_flaps[i].rotation.x, goal, 1.0 - exp(-8.0 * delta))
 
-	# Croc : dans la main droite, ou rangé dans le dos quand les mains servent.
-	_sheath = move_toward(_sheath, p.sheath, delta / SHEATH_TIME)
+	# Croc : dans la main droite, ou porté sur le côté (rangé par le joueur,
+	# ou quand les mains servent).
+	_sheath = move_toward(_sheath, maxf(p.sheath, 0.0 if armed else 1.0), delta / SHEATH_TIME)
 	_sword_tilt = lerpf(_sword_tilt, p.sword_tilt, w)
 	var shoulder := _arm_joints[2]
 	var elbow := _arm_joints[3]
 	var in_hand := shoulder.transform * elbow.transform * Transform3D(Basis(Vector3.RIGHT, _sword_tilt), Vector3(0.0, -FOREARM_LENGTH - 0.04, 0.0))
-	_sword.transform = in_hand.interpolate_with(sword_back, smoothstep(0.0, 1.0, _sheath))
+	_sword.transform = in_hand.interpolate_with(sword_side, smoothstep(0.0, 1.0, _sheath))
 
 
 ## Repère du torse (dans celui du modèle) pour la pose `p`.

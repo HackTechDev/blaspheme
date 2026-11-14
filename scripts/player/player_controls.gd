@@ -10,6 +10,10 @@ extends RefCounted
 var move := Vector2.ZERO
 var jump := false
 var dodge := false
+## Bascule marche / course (C).
+var run_toggle := false
+## Bascule le Croc en main / porté sur le côté (A en AZERTY).
+var weapon_toggle := false
 ## Vrai quand les champs sont écrits par un script (tests) : `Input` est ignoré.
 var scripted := false
 
@@ -20,9 +24,13 @@ func read_input() -> void:
 	move = Vector2(Input.get_axis(&"move_left", &"move_right"), Input.get_axis(&"move_down", &"move_up"))
 	jump = Input.is_action_pressed(&"jump")
 	dodge = Input.is_action_pressed(&"dodge")
+	run_toggle = Input.is_action_pressed(&"toggle_run")
+	weapon_toggle = Input.is_action_pressed(&"toggle_weapon")
 
 
 func release_all() -> void:
 	move = Vector2.ZERO
 	jump = false
 	dodge = false
+	run_toggle = false
+	weapon_toggle = false

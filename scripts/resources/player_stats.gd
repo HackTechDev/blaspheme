@@ -3,6 +3,8 @@ extends Resource
 ## Réglages de déplacement du héros (m, s, m/s, m/s²).
 
 @export_group("Course")
+## Allure par défaut : marche lourde ; la course se bascule (C).
+@export var walk_speed: float = 1.9
 @export var run_speed: float = 5.5
 ## Accélération et freinage au sol, puis en l'air (environ 0,12 s pour
 ## atteindre la pleine vitesse, 0,14 s pour s'arrêter).

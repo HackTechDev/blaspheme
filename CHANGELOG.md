@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## Marche, Croc sur le côté, escalade jambes pliées (2026-11-14)
+
+- Le héros marche par défaut (1,9 m/s) ; C bascule marche / course (5,5 m/s). Foulée de marche propre (pas plus courts, genou peu levé).
+- A (Y à la manette) : le Croc passe de la main au côté (hanche droite, lame le long de la jambe) et inversement. Il faut l'avoir sur le côté pour enjamber, escalader, saisir un rebord ou s'y laisser pendre. Impossible de le sortir à moins de 1,2 m d'un mur devant soi (la lame le heurterait) ; impossible de changer pendant une escalade.
+- Pose d'escalade du mur retravaillée : jambes bien pliées, genoux écartés, une jambe remonte pendant que l'autre pousse, bassin écarté de la paroi.
+- Interface de mise au point : état « Marche/Course · Croc en main/sur le côté ».
+- 13 tests (78 en tout) ; mode « walk » de l'outil de captures.
+
 ## Enjamber, escalader, saut lourd, mise au point (2026-11-14)
 
 - Haut devant un obstacle à mi-hauteur (0,35 à 1,5 m) : le héros l'enjambe progressivement (mains sur le dessus, traction, un pied posé, l'autre ramené), d'après l'escalade de caisse de *Commando*.
