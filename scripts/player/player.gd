@@ -56,8 +56,8 @@ const OBSTACLE_REACH := 0.6
 ## pendre en appuyant sur bas.
 const EDGE_REACH := 0.7
 ## Place devant le héros (depuis son centre) qu'il faut pour sortir le Croc
-## (bras tendu et lame de 0,9 m).
-const WEAPON_CLEARANCE := 1.2
+## (bras tendu et lame de 0,8 m).
+const WEAPON_CLEARANCE := 1.0
 ## Hauteurs (au-dessus des pieds) où cette place est vérifiée.
 const WEAPON_HEIGHTS: Array[float] = [0.5, 1.0, 1.5]
 ## Seuil du stick pour une direction franche.

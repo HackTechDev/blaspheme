@@ -24,6 +24,9 @@ const HANG_POLE := Vector3(1.0, 0.2, 0.6)
 ## Le Croc dans la main droite : inclinaison de la lame par rapport à
 ## l'avant-bras (vers l'avant).
 const SWORD_TILT := 1.15
+## Taille du Croc : lame de 0,8 m du pommeau à la courbe du crochet (1,08 m
+## avant réduction).
+const SWORD_SCALE := 0.75
 ## Le Croc porté sur le côté (repère du torse) : poignée à la ceinture, sur
 ## la hanche droite, lame vers le bas et l'arrière, un peu écartée de la
 ## cuisse.
@@ -760,23 +763,28 @@ func _build_arm(side: float) -> void:
 ## qui se recourbe en crochet de boucher. La lame suit l'axe -Y du pivot.
 func _build_sword() -> void:
 	_sword = _pivot(_torso, Vector3.ZERO, "Croc")
-	var grip := _cylinder(_sword, 0.018, 0.2, Vector3(0.0, 0.04, 0.0), _m_leather)
+	# La géométrie est construite à l'échelle d'origine dans un nœud réduit
+	# (`SWORD_SCALE`) : `_sword` reçoit chaque image une transformation sans
+	# échelle (main ou côté), la poignée reste au même point.
+	var shape := _pivot(_sword, Vector3.ZERO, "Shape")
+	shape.scale = Vector3.ONE * SWORD_SCALE
+	var grip := _cylinder(shape, 0.018, 0.2, Vector3(0.0, 0.04, 0.0), _m_leather)
 	grip.rotation.x = 0.0
-	_sphere(_sword, 0.03, Vector3(0.0, 0.15, 0.0), _m_brass)
-	var guard := _box(_sword, Vector3(0.14, 0.03, 0.03), Vector3(0.0, -0.07, 0.0), _m_brass)
+	_sphere(shape, 0.03, Vector3(0.0, 0.15, 0.0), _m_brass)
+	var guard := _box(shape, Vector3(0.14, 0.03, 0.03), Vector3(0.0, -0.07, 0.0), _m_brass)
 	guard.rotation.y = 0.0
-	var diamond := _box(_sword, Vector3(0.05, 0.05, 0.035), Vector3(0.0, -0.07, 0.0), _m_brass)
+	var diamond := _box(shape, Vector3(0.05, 0.05, 0.035), Vector3(0.0, -0.07, 0.0), _m_brass)
 	diamond.rotation.z = PI / 4.0
 	# Lame droite, puis courbe et pointe en crochet (vers l'avant, -Z).
 	# Vue de profil, la caméra voit le plan YZ du modèle : la lame est large
 	# en Z (plat visible) et fine en X.
-	_box(_sword, Vector3(0.014, 0.8, 0.085), Vector3(0.0, -0.49, 0.0), _m_blade)
+	_box(shape, Vector3(0.014, 0.8, 0.085), Vector3(0.0, -0.49, 0.0), _m_blade)
 	var segments := [[-0.92, -0.02, 0.4], [-1.02, -0.08, 0.9], [-1.08, -0.17, 1.4], [-1.07, -0.26, 1.9]]
 	for seg: Array in segments:
-		var piece := _box(_sword, Vector3(0.014, 0.14, 0.075), Vector3(0.0, seg[0], seg[1]), _m_blade)
+		var piece := _box(shape, Vector3(0.014, 0.14, 0.075), Vector3(0.0, seg[0], seg[1]), _m_blade)
 		piece.rotation.x = seg[2]
 	# Rainure de sang le long de la lame.
-	_box(_sword, Vector3(0.016, 0.62, 0.016), Vector3(0.0, -0.46, 0.02), _m_blood)
+	_box(shape, Vector3(0.016, 0.62, 0.016), Vector3(0.0, -0.46, 0.02), _m_blood)
 
 
 ## Chaîne de maillons alternés entre deux points (repère de `parent`).
