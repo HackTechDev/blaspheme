@@ -144,6 +144,38 @@ func test_turn_is_gradual_and_faces_camera() -> void:
 	assert_almost_eq((-visual.global_basis.z).x, -1.0, 0.01)
 
 
+## Pendant le demi-tour, le héros reste face à la caméra assez longtemps
+## pour qu'on voie son visage (au moins 0,15 s à moins de 25° de face).
+func test_turn_shows_face_to_camera() -> void:
+	await make_room()
+	await settle()
+	var visual := player.get_node("Visual") as Node3D
+	player.controls.move.x = -1.0
+	var facing_camera := 0
+	for i in 40:
+		await frames(1)
+		if (-visual.global_basis.z).z > cos(deg_to_rad(25.0)):
+			facing_camera += 1
+	assert_gte(facing_camera, 9)
+
+
+## Repartir dans l'autre sens pendant le demi-tour : retour sans à-coup.
+func test_turn_cancelled_midway_returns_smoothly() -> void:
+	await make_room()
+	await settle()
+	var visual := player.get_node("Visual") as Node3D
+	player.controls.move.x = -1.0
+	await frames(5)
+	player.controls.move.x = 1.0
+	var previous := (-visual.global_basis.z).x
+	for i in 30:
+		await frames(1)
+		var x := (-visual.global_basis.z).x
+		assert_lt(absf(x - previous), 0.35, "pas de saut d'orientation")
+		previous = x
+	assert_almost_eq(previous, 1.0, 0.01)
+
+
 ## Demi-tour en pleine course : dérapage avant de repartir dans l'autre sens.
 func test_reversal_skids_before_running_back() -> void:
 	await make_room()

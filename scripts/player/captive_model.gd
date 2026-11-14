@@ -363,7 +363,7 @@ func _apply(p: Pose, delta: float) -> void:
 	_knee_r.rotation.x = lerp_angle(_knee_r.rotation.x, p.knee.y, w)
 	_level_feet()
 	# Demi-tour : la tête devance les épaules, qui devancent le bassin.
-	var lead := clampf(turn_rate * 0.035, -0.6, 0.6)
+	var lead := clampf(turn_rate * 0.03, -0.45, 0.45)
 	_torso.rotation = _torso.rotation.lerp(Vector3(p.lean, p.twist + 0.5 * lead, p.side), w)
 	_head.rotation.x = lerp_angle(_head.rotation.x, p.head.x, w)
 	_head.rotation.y = lerp_angle(_head.rotation.y, p.head.y + lead, w)

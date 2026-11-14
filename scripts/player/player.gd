@@ -24,9 +24,11 @@ const HANG_HEIGHT := 1.95
 ## Plage de hauteur (au-dessus des pieds) où un rebord peut être saisi.
 const LEDGE_MIN := 1.55
 const LEDGE_MAX := 2.3
-## Raideur du ressort du demi-tour (1/s) : amorti critique, le modèle
-## démarre et finit sa rotation en douceur (90 % du demi-tour en 0,22 s).
-const TURN_OMEGA := 18.0
+## Demi-tour en deux quarts de tour adoucis : de profil à face caméra
+## (`HALF_TURN_TIME`), pause face caméra (`FRONT_HOLD`), puis de face au
+## nouveau profil. On voit nettement le visage du héros.
+const HALF_TURN_TIME := 0.14
+const FRONT_HOLD := 0.07
 ## Lissage du signal d'accélération transmis au modèle (1/s).
 const ACCEL_SMOOTHING := 10.0
 ## Seuil du stick pour une direction franche.
@@ -58,10 +60,15 @@ var _climb_from := Vector3.ZERO
 var _ledge_top := 0.0
 var _ledge_wall := 0.0
 var _platforms_solid := true
-## Orientation affichée du modèle, de -1 à 1 (suit `facing` par un ressort),
-## et sa vitesse.
+## Orientation affichée du modèle, de -1 (profil gauche) à 1 (profil
+## droit), 0 = face caméra ; et sa vitesse (par seconde).
 var _turn := 1.0
 var _turn_vel := 0.0
+## Demi-tour en cours : orientation de départ, cible, temps écoulé (négatif
+## hors demi-tour).
+var _turn_start := 1.0
+var _turn_target := 1.0
+var _turn_time := -1.0
 ## Accélération horizontale lissée (m/s²), et vitesse de l'image précédente.
 var _accel_x := 0.0
 var _prev_vx := 0.0
@@ -398,13 +405,48 @@ func _overlaps(mask: int, at: Vector3, low: bool = false) -> bool:
 func _snap_turn() -> void:
 	_turn = facing
 	_turn_vel = 0.0
+	_turn_target = facing
+	_turn_time = -1.0
+
+
+## Fait tourner l'orientation affichée vers `facing` en passant face à la
+## caméra. Un nouveau demi-tour pendant le précédent repart de l'orientation
+## en cours.
+func _update_turn(delta: float) -> void:
+	if facing != _turn_target:
+		_turn_target = facing
+		_turn_start = _turn
+		_turn_time = 0.0
+	var before := _turn
+	if _turn_time < 0.0:
+		_turn = facing
+	else:
+		_turn_time += delta
+		var t := _turn_time
+		if _turn_start * facing > 0.0:
+			# Déjà du bon côté (demi-tour annulé en route) : retour direct.
+			var back := maxf((1.0 - absf(_turn_start)) * HALF_TURN_TIME, 0.001)
+			_turn = lerpf(_turn_start, facing, smoothstep(0.0, 1.0, t / back))
+			if t >= back:
+				_turn_time = -1.0
+		else:
+			var to_front := absf(_turn_start) * HALF_TURN_TIME
+			var hold := FRONT_HOLD * absf(_turn_start)
+			if t < to_front:
+				_turn = lerpf(_turn_start, 0.0, smoothstep(0.0, 1.0, t / to_front))
+			elif t < to_front + hold:
+				_turn = 0.0
+			else:
+				var u := (t - to_front - hold) / HALF_TURN_TIME
+				_turn = lerpf(0.0, facing, smoothstep(0.0, 1.0, u))
+				if u >= 1.0:
+					_turn_time = -1.0
+	_turn_vel = (_turn - before) / delta
 
 
 func _update_model(delta: float) -> void:
 	if delta > 0.0:
-		# Ressort amorti critique vers `facing` (Euler semi-implicite).
-		_turn_vel += (-TURN_OMEGA * TURN_OMEGA * (_turn - facing) - 2.0 * TURN_OMEGA * _turn_vel) * delta
-		_turn += _turn_vel * delta
+		_update_turn(delta)
 		var accel := (velocity.x - _prev_vx) / delta
 		_accel_x = lerpf(_accel_x, accel, 1.0 - exp(-ACCEL_SMOOTHING * delta))
 	_prev_vx = velocity.x

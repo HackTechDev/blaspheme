@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Demi-tour face caméra (2026-11-14)
+
+- Demi-tour en deux quarts de tour adoucis avec une courte pause face à la caméra : le visage du héros se voit nettement (0,35 s en tout).
+- Tests : durée face caméra, demi-tour annulé en route.
+
 ## Fluidité des mouvements (2026-11-14)
 
 - Demi-tour lissé par un ressort : rotation qui démarre et finit en douceur, tête et épaules en avance.
