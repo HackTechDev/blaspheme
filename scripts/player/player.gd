@@ -24,8 +24,11 @@ const HANG_HEIGHT := 1.95
 ## Plage de hauteur (au-dessus des pieds) où un rebord peut être saisi.
 const LEDGE_MIN := 1.55
 const LEDGE_MAX := 2.3
-## Durée d'un demi-tour du modèle.
-const TURN_TIME := 0.12
+## Raideur du ressort du demi-tour (1/s) : amorti critique, le modèle
+## démarre et finit sa rotation en douceur (90 % du demi-tour en 0,22 s).
+const TURN_OMEGA := 18.0
+## Lissage du signal d'accélération transmis au modèle (1/s).
+const ACCEL_SMOOTHING := 10.0
 ## Seuil du stick pour une direction franche.
 const DEADZONE := 0.2
 
@@ -55,8 +58,13 @@ var _climb_from := Vector3.ZERO
 var _ledge_top := 0.0
 var _ledge_wall := 0.0
 var _platforms_solid := true
-## Orientation affichée du modèle, de -1 à 1 (suit `facing`).
+## Orientation affichée du modèle, de -1 à 1 (suit `facing` par un ressort),
+## et sa vitesse.
 var _turn := 1.0
+var _turn_vel := 0.0
+## Accélération horizontale lissée (m/s²), et vitesse de l'image précédente.
+var _accel_x := 0.0
+var _prev_vx := 0.0
 var _stand_query: CapsuleShape3D
 var _low_query: CapsuleShape3D
 
@@ -78,7 +86,7 @@ func _ready() -> void:
 	_low_query.radius = RADIUS - 0.03
 	_low_query.height = LOW_HEIGHT - 0.06
 	_set_low(false)
-	_turn = facing
+	_snap_turn()
 	_update_model(0.0)
 
 
@@ -136,7 +144,7 @@ func teleport(at: Vector3, face: float = 1.0) -> void:
 	global_position = Vector3(at.x, at.y, 0.0)
 	velocity = Vector3.ZERO
 	facing = signf(face) if face != 0.0 else 1.0
-	_turn = facing
+	_snap_turn()
 	state = State.AIR
 	_set_low(false)
 	_jumping = false
@@ -154,6 +162,9 @@ func _update_move(delta: float, dodge_pressed: bool) -> void:
 	var accel: float
 	if on_floor:
 		accel = stats.ground_accel if target != 0.0 else stats.ground_decel
+		if target * velocity.x < 0.0:
+			# Demi-tour en pleine course : dérapage avant de repartir.
+			accel = stats.turn_decel
 	else:
 		accel = stats.air_accel if target != 0.0 else stats.air_decel
 	velocity.x = move_toward(velocity.x, target, accel * delta)
@@ -261,7 +272,7 @@ func _try_grab_ledge() -> void:
 	velocity = Vector3.ZERO
 	_jumping = false
 	global_position = Vector3(_ledge_wall - facing * (RADIUS + 0.02), _ledge_top - HANG_HEIGHT, 0.0)
-	_turn = facing
+	_snap_turn()
 	reset_physics_interpolation()
 	ledge_grabbed.emit()
 	Sfx.play_at(&"grab", global_position + Vector3.UP * HANG_HEIGHT, -8.0)
@@ -334,7 +345,7 @@ func _update_climb(delta: float) -> void:
 func _start_roll(input_x: float) -> void:
 	_roll_dir = signf(input_x) if input_x != 0.0 else facing
 	facing = _roll_dir
-	_turn = facing
+	_snap_turn()
 	state = State.ROLL
 	_roll_t = 0.0
 	_jumping = false
@@ -382,14 +393,28 @@ func _overlaps(mask: int, at: Vector3, low: bool = false) -> bool:
 	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
+## Orientation du modèle alignée d'un coup sur `facing` (roulade, prise de
+## rebord, téléportation).
+func _snap_turn() -> void:
+	_turn = facing
+	_turn_vel = 0.0
+
+
 func _update_model(delta: float) -> void:
 	if delta > 0.0:
-		_turn = move_toward(_turn, facing, delta * 2.0 / TURN_TIME)
-	else:
-		_turn = facing
+		# Ressort amorti critique vers `facing` (Euler semi-implicite).
+		_turn_vel += (-TURN_OMEGA * TURN_OMEGA * (_turn - facing) - 2.0 * TURN_OMEGA * _turn_vel) * delta
+		_turn += _turn_vel * delta
+		var accel := (velocity.x - _prev_vx) / delta
+		_accel_x = lerpf(_accel_x, accel, 1.0 - exp(-ACCEL_SMOOTHING * delta))
+	_prev_vx = velocity.x
 	# De -π/2 (face à +X) à +π/2 (face à -X) en passant par π : le demi-tour
 	# se fait face à la caméra.
 	_visual.rotation.y = PI + _turn * PI / 2.0
+	# Avant du modèle selon X : 1 tourné vers +X, -1 vers -X, 0 face caméra.
+	var forward_x := sin(_turn * PI / 2.0)
+	_model.turn_rate = _turn_vel * PI / 2.0
+	_model.drive = clampf(_accel_x * forward_x / stats.ground_accel, -1.0, 1.0) if state == State.GROUND else 0.0
 	_model.move_ratio = clampf(absf(velocity.x) / stats.run_speed, 0.0, 1.0) if state == State.GROUND else 0.0
 	_model.airborne = state == State.AIR
 	_model.vertical_speed = velocity.y

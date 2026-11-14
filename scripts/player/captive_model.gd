@@ -67,6 +67,12 @@ const RECOVER_LEAN: Array[float] = [-0.3, -0.6, -0.4, -0.1]
 
 ## Vitesse au sol, de 0 (arrêt) à 1 (course).
 var move_ratio: float = 0.0
+## Vitesse de rotation du demi-tour (rad/s, signe de la rotation autour de Y) :
+## la tête et les épaules devancent le corps.
+var turn_rate: float = 0.0
+## Accélération vers l'avant du modèle, de -1 (freinage, dérapage) à 1
+## (élan) : le buste se penche en conséquence, le manteau suit par inertie.
+var drive: float = 0.0
 ## En l'air (saut, chute) et vitesse verticale (m/s, + vers le haut).
 var airborne: bool = false
 var vertical_speed: float = 0.0
@@ -137,6 +143,8 @@ class Pose:
 	var sword_tilt := SWORD_TILT
 	## Pans du manteau soulevés (chute, roulade).
 	var coat := 0.0
+	## Pans du manteau projetés vers l'avant (+) ou l'arrière (-) par inertie.
+	var coat_swing := 0.0
 	## Vitesse de rapprochement des articulations (1/s).
 	var rate := 14.0
 	## Rotation du corps imposée sans lissage (elle fait un tour complet).
@@ -205,21 +213,29 @@ func sword_transform() -> Transform3D:
 
 func _pose_ground(p: Pose, delta: float) -> void:
 	var r := clampf(move_ratio, 0.0, 1.0)
-	_phase += delta * RUN_PHASE_RATE * (0.35 + 0.65 * r) * minf(r * 4.0, 1.0)
+	# Freinage ou dérapage : la foulée se fige, pied avant planté.
+	var brake := clampf(-drive, 0.0, 1.0)
+	var push := clampf(drive, 0.0, 1.0)
+	_phase += delta * RUN_PHASE_RATE * (0.35 + 0.65 * r) * minf(r * 4.0, 1.0) * (1.0 - 0.75 * brake)
 	_play_steps(r)
 	var s := sin(_phase)
 	var c := cos(_phase)
-	var swing := 0.8 * r
+	var swing := 0.8 * r * (1.0 - 0.8 * brake)
 	var idle := 1.0 - r
+	# Pivot du demi-tour : le corps s'abaisse un peu pendant la rotation.
+	var pivot := clampf(absf(turn_rate) / 15.0, 0.0, 1.0)
 	# Garde au repos : pied gauche en avant, genoux souples, tête inclinée.
-	var dip := 0.04 * idle + 0.14 * _land_kick
+	var dip := 0.04 * idle + 0.14 * _land_kick + 0.1 * brake + 0.06 * pivot
 	var bend := _knee_bend(dip)
 	p.hips_y = HIP_HEIGHT - dip + absf(s) * 0.05 * r
 	p.thigh = Vector2(s * swing + 0.2 * idle + bend, -s * swing - 0.14 * idle + bend)
 	p.knee = Vector2(-maxf(-c, 0.0) * swing * 1.8 - 0.2 * idle - 2.0 * bend, -maxf(c, 0.0) * swing * 1.8 - 0.06 * idle - 2.0 * bend)
 	p.spread = Vector2(-0.05, 0.05) * idle
 	var breath := sin(_time * 1.6) * 0.015
-	p.lean = -0.06 * idle - 0.22 * r + breath - 0.2 * _land_kick
+	# Dérapage : jambe avant tendue devant, jambe arrière fléchie.
+	p.thigh += Vector2(0.45, -0.25) * brake
+	p.knee += Vector2(-0.05, -0.55) * brake
+	p.lean = -0.06 * idle - 0.22 * r + breath - 0.2 * _land_kick + 0.38 * brake - 0.15 * push
 	p.side = s * 0.05 * r
 	p.twist = -s * 0.18 * r + 0.15 * idle
 	p.head = Vector2(-0.18 * idle + 0.12 * r + 0.15 * _land_kick, -0.1 * idle)
@@ -229,7 +245,10 @@ func _pose_ground(p: Pose, delta: float) -> void:
 	p.right = Vector3(0.27, 0.1 + 0.04 * r, -0.2 * idle + (0.12 - 0.12 * s) * r)
 	# En courant, la lame traîne derrière, pointe vers le sol.
 	p.sword_tilt = lerpf(SWORD_TILT, -0.7, r)
+	# Bras gauche écarté pour l'équilibre pendant le dérapage.
+	p.left = p.left.lerp(Vector3(-0.4, 0.32, -0.22), brake)
 	p.coat = 0.1 * r
+	p.coat_swing = 0.6 * brake - 0.3 * push
 	p.rate = 14.0
 
 
@@ -343,9 +362,11 @@ func _apply(p: Pose, delta: float) -> void:
 	_knee_l.rotation.x = lerp_angle(_knee_l.rotation.x, p.knee.x, w)
 	_knee_r.rotation.x = lerp_angle(_knee_r.rotation.x, p.knee.y, w)
 	_level_feet()
-	_torso.rotation = _torso.rotation.lerp(Vector3(p.lean, p.twist, p.side), w)
+	# Demi-tour : la tête devance les épaules, qui devancent le bassin.
+	var lead := clampf(turn_rate * 0.035, -0.6, 0.6)
+	_torso.rotation = _torso.rotation.lerp(Vector3(p.lean, p.twist + 0.5 * lead, p.side), w)
 	_head.rotation.x = lerp_angle(_head.rotation.x, p.head.x, w)
-	_head.rotation.y = lerp_angle(_head.rotation.y, p.head.y, w)
+	_head.rotation.y = lerp_angle(_head.rotation.y, p.head.y + lead, w)
 
 	var arms := _solve_arms(p.left, p.right, p.pole)
 	var arm_w := 1.0 - exp(-maxf(p.rate, 20.0) * delta)
@@ -365,6 +386,7 @@ func _apply(p: Pose, delta: float) -> void:
 			goal = minf(thigh, 0.0) * 0.9 - 0.8 * p.coat - 0.06 - 0.12 * move_ratio
 		else:
 			goal = thigh * 0.55 - 0.35 * p.coat - 0.1 * move_ratio
+		goal += p.coat_swing
 		_flaps[i].rotation.x = lerp_angle(_flaps[i].rotation.x, goal, 1.0 - exp(-8.0 * delta))
 
 	# Croc : dans la main droite, ou rangé dans le dos quand les mains servent.

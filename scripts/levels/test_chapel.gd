@@ -19,7 +19,9 @@ const BLOCKS: Array[Rect2] = [
 	Rect2(48.0, -5.0, 14.0, 7.0),   # chœur surélevé (dessus à 2)
 ]
 const PLATFORMS: Array[Rect2] = [
-	Rect2(1.0, 1.75, 4.0, 0.25),    # au-dessus du départ (dessus à 2)
+	# Au-dessus du départ (dessus à 2,2) : le dessous à 1,95 m laisse passer
+	# le héros (1,8 m) sans qu'il s'y cogne la tête.
+	Rect2(1.0, 1.95, 4.0, 0.25),
 	Rect2(34.0, -2.6, 3.0, 0.25),
 	Rect2(39.0, -0.4, 3.0, 0.25),
 	Rect2(44.0, 0.9, 2.5, 0.25),

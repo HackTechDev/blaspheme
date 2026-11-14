@@ -123,3 +123,35 @@ func test_cannot_run_through_wall() -> void:
 	await frames(60)
 	assert_lt(player.global_position.x, 3.0 - Player.RADIUS + 0.02)
 	assert_almost_eq(player.global_position.z, 0.0, 0.0001, "reste sur le plan de jeu")
+
+
+## Le demi-tour est progressif et passe face à la caméra (+Z), jamais de dos.
+func test_turn_is_gradual_and_faces_camera() -> void:
+	await make_room()
+	await settle()
+	var visual := player.get_node("Visual") as Node3D
+	player.controls.move.x = -1.0
+	await frames(3)
+	var early := -visual.global_basis.z
+	assert_gt(early.x, -0.9, "pas encore tourné après 3 images")
+	var toward_camera := 0.0
+	for i in 30:
+		await frames(1)
+		var forward := -visual.global_basis.z
+		toward_camera = maxf(toward_camera, forward.z)
+		assert_gt(forward.z, -0.05, "jamais de dos à la caméra")
+	assert_gt(toward_camera, 0.95, "passe face à la caméra")
+	assert_almost_eq((-visual.global_basis.z).x, -1.0, 0.01)
+
+
+## Demi-tour en pleine course : dérapage avant de repartir dans l'autre sens.
+func test_reversal_skids_before_running_back() -> void:
+	await make_room()
+	await settle()
+	player.controls.move.x = 1.0
+	await frames(30)
+	player.controls.move.x = -1.0
+	await frames(5)
+	assert_gt(player.velocity.x, 0.0, "encore sur sa lancée")
+	await frames(20)
+	assert_almost_eq(player.velocity.x, -player.stats.run_speed, 0.01)

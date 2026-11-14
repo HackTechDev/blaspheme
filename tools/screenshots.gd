@@ -1,17 +1,19 @@
 extends Node
 ## Captures d'écran de la salle d'essai pour vérifier le rendu.
-## godot --path . tools/screenshots.tscn -- <dossier de sortie>
+## godot --path . tools/screenshots.tscn -- <dossier de sortie> [turn]
+## Avec « turn » : suite d'images d'un demi-tour en pleine course.
 
 var level: TestChapel
 var out_dir := "user://screenshots"
 var frame := 0
-var script_steps: Array = []
+var turn_mode := false
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
 		out_dir = args[0]
+	turn_mode = args.size() > 1 and args[1] == "turn"
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
 	add_child(level)
@@ -21,6 +23,9 @@ func _ready() -> void:
 ## Pas fixe : les images sont comptées en images de physique (60 par seconde).
 func _physics_process(_delta: float) -> void:
 	frame += 1
+	if turn_mode:
+		_turn_sequence()
+		return
 	var p := level.player
 	var c := p.controls
 	match frame:
@@ -94,3 +99,23 @@ func _physics_process(_delta: float) -> void:
 func _shot(shot_name: String) -> void:
 	var image := get_viewport().get_texture().get_image()
 	image.save_png(out_dir.path_join(shot_name + ".png"))
+
+
+## Gros plan : course vers la droite, demi-tour à l'image 80, une capture
+## toutes les 2 images pendant le dérapage et la rotation.
+func _turn_sequence() -> void:
+	var c := level.player.controls
+	if frame == 2:
+		level.camera.distance = 5.0
+		level.camera.elevation = 0.4
+		level.camera.height = 1.0
+		level.camera.look_ahead = 0.0
+		level.camera.follow_rate = 30.0
+	if frame == 30:
+		c.move.x = 1.0
+	if frame == 80:
+		c.move.x = -1.0
+	if frame >= 78 and frame <= 106 and frame % 2 == 0:
+		_shot("turn_%03d" % frame)
+	if frame == 110:
+		get_tree().quit()

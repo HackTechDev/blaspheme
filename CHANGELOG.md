@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## Fluidité des mouvements (2026-11-14)
+
+- Demi-tour lissé par un ressort : rotation qui démarre et finit en douceur, tête et épaules en avance.
+- Dérapage lors d'un demi-tour en pleine course ; buste penché selon l'élan ou le freinage ; manteau qui suit par inertie.
+- Accélération et freinage moins secs.
+- Correction : la plateforme au-dessus du départ arrêtait le héros (tête cognée sous son bord).
+- Outil de captures : mode `turn` (suite d'images d'un demi-tour).
+
 ## M0 – Socle, M1 – Déplacements (2026-11-14)
 
 - Cahier des charges : univers gothique original (Gémonie, le Captif, le Reliquaire), mécaniques, jalons M0 à M8.

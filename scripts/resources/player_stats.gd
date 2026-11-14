@@ -4,9 +4,12 @@ extends Resource
 
 @export_group("Course")
 @export var run_speed: float = 5.5
-## Accélération et freinage au sol, puis en l'air.
-@export var ground_accel: float = 60.0
-@export var ground_decel: float = 70.0
+## Accélération et freinage au sol, puis en l'air (environ 0,12 s pour
+## atteindre la pleine vitesse, 0,14 s pour s'arrêter).
+@export var ground_accel: float = 45.0
+@export var ground_decel: float = 40.0
+## Freinage d'un demi-tour en pleine course (dérapage d'environ 0,25 s).
+@export var turn_decel: float = 45.0
 @export var air_accel: float = 35.0
 @export var air_decel: float = 18.0
 
