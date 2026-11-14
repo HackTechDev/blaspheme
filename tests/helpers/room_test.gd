@@ -4,6 +4,7 @@ extends GutTest
 ## plateformes), héros piloté par ses `controls`, attente en images de physique.
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const PENITENT_SCENE := preload("res://scenes/enemies/penitent.tscn")
 
 var room: Room
 var player: Player
@@ -42,8 +43,31 @@ func make_room(blocks: Array[Rect2] = [], platforms: Array[Rect2] = [], spawn: V
 	player.running = true
 	player.armed = false
 	player.teleport(spawn)
+	room.register_player(player)
 	await frames(2)
 	return player
+
+
+## Place un Pénitent dans la salle (pieds à `at`), tourné vers `facing`.
+func add_penitent(at: Vector3, facing: float = -1.0) -> Penitent:
+	var enemy := room.add_enemy(PENITENT_SCENE, at, facing) as Penitent
+	await frames(1)
+	return enemy
+
+
+## Rend un ennemi passif (il ne voit plus le héros) : tests des attaques du
+## héros sans riposte.
+func make_passive(enemy: Penitent) -> Penitent:
+	enemy.stats = enemy.stats.duplicate() as EnemyStats
+	enemy.stats.sight_range = 0.0
+	return enemy
+
+
+## Appuie sur attaque pendant une image, puis relâche.
+func press_attack() -> void:
+	player.controls.attack = true
+	await frames(1)
+	player.controls.attack = false
 
 
 ## Laisse le héros se poser au sol.

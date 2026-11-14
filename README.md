@@ -10,6 +10,7 @@ godot --path .                                   # salle d'essai (chapelle)
 godot --headless --path . --quit-after 120       # vérification sans affichage
 godot --path . tools/screenshots.tscn -- /tmp/captures   # captures d'écran de la salle d'essai
 godot --path . tools/screenshots.tscn -- /tmp/captures pixel   # comparaison rendu normal / pixel-art
+godot --path . tools/screenshots.tscn -- /tmp/captures combat  # attaques, Pénitent, mort du héros
 ```
 
 (`godot` = exécutable Godot 4.7.x, par défaut `~/JEUX/GODOT/Godot_v4.7.2-stable_linux.x86_64`.)
@@ -20,7 +21,8 @@ godot --path . tools/screenshots.tscn -- /tmp/captures pixel   # comparaison ren
 |---|---|---|
 | Marcher | Q / D, ← / → | Stick gauche, croix |
 | Basculer marche / course | C | Clic stick gauche |
-| Croc en main / porté sur le côté (sur le côté pour enjamber et escalader ; pas de sortie trop près d'un mur) | A | Y |
+| Attaquer au Croc (enchaînement de 3 coups ; en l'air : attaque en l'air, avec bas : vers le bas) ; le Croc sort tout seul | J | X |
+| Croc en main / porté sur le côté (sur le côté pour enjamber et escalader ; en main, le héros s'arrête à 1,1 m d'un mur ; pas de sortie plus près) | A | Y |
 | Sauter (petit bond, tenir = un peu plus haut) | Espace, K | A |
 | Roulade (esquive) | Maj gauche, L | B |
 | Enjamber un obstacle à mi-hauteur (devant lui, Croc sur le côté) | Z, ↑ | Haut |
@@ -31,7 +33,9 @@ godot --path . tools/screenshots.tscn -- /tmp/captures pixel   # comparaison ren
 | Traverser une plateforme vers le bas | S + Espace | Bas + A |
 | Quitter (avec confirmation) | Échap, bouton « Quitter » | Select |
 
-Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale) ; le bouton « Rendu » essaie un rendu pixel-art (normal, puis pixel 540, 360, 270, 180, 135 et 90 : hauteur de l'image en pixels, plus elle est petite plus les pixels sont gros).
+Combat : la barre de vie est en haut à gauche ; deux Pénitents enchaînés gardent la chapelle (nef et crypte). Esquiver leur coup balayé d'une roulade quand leur boule de fer s'illumine, frapper pendant qu'ils se relèvent. À la mort, le héros réapparaît au départ et les Pénitents reviennent.
+
+Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; la salle démarre en rendu pixel 540 et en lumière maximale ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale) ; le bouton « Recommencer » recharge la salle (héros, ennemis et réglages remis à zéro) ; le bouton « Rendu » essaie un rendu pixel-art (normal, puis pixel 540, 360, 270, 180, 135 et 90 : hauteur de l'image en pixels, plus elle est petite plus les pixels sont gros).
 
 Les touches sont définies par position physique : sur un clavier QWERTY, ZQSD devient WASD.
 
@@ -46,8 +50,8 @@ Les touches sont définies par position physique : sur un clavier QWERTY, ZQSD d
 ```
 
 - `tests/unit/` : réglages, modèle du héros (IK, images clés).
-- `tests/gameplay/` : déplacements joués dans des salles construites pour chaque test (`RoomTest`).
-- `tests/levels/` : chargement de la salle d'essai, caméra.
+- `tests/gameplay/` : déplacements et combat joués dans des salles construites pour chaque test (`RoomTest`), dont un combat complet contre un Pénitent (`test_full_fight.gd`).
+- `tests/levels/` : chargement de la salle d'essai, caméra, interfaces, rendu pixel-art.
 
 ## Export Web
 

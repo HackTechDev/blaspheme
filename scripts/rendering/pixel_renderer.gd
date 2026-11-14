@@ -33,6 +33,9 @@ const SHADER := preload("res://scripts/rendering/pixel_art.gdshader")
 const MASK_CLEAR := preload("res://scripts/rendering/mask_clear.gdshader")
 const MASK_HERO := preload("res://scripts/rendering/mask_hero.gdshader")
 
+## Mode appliqué au lancement de la salle (index de `MODE_HEIGHTS`).
+@export var start_mode: int = 0
+
 var mode: int = 0
 ## Taille de l'image réduite (sans la marge).
 var pixel_size := Vector2i.ZERO
@@ -51,6 +54,12 @@ var _scale := 1.0
 
 func _init() -> void:
 	layer = -10
+
+
+func _ready() -> void:
+	if start_mode != 0:
+		# Après la caméra de la salle (elle doit être prête et active).
+		set_mode.call_deferred(start_mode)
 
 
 ## Choisit le mode (0 = rendu normal) ; renvoie le mode appliqué.
@@ -217,5 +226,6 @@ func _sync_cameras() -> void:
 
 
 func _set_model_fps(fps: float) -> void:
-	for node in get_tree().get_nodes_in_group(&"captive_model"):
-		(node as CaptiveModel).animation_fps = fps
+	# Modèles animés (héros, ennemis) : propriété `animation_fps`.
+	for node in get_tree().get_nodes_in_group(&"pixel_animated"):
+		node.set(&"animation_fps", fps)

@@ -3,13 +3,14 @@ extends CanvasLayer
 ## Interface de mise au point : aide des commandes, état du héros (allure,
 ## Croc), bouton « Lumière » (fait défiler les niveaux d'éclairage de la
 ## salle), bouton « Rendu » (normal ou pixel-art, voir `PixelRenderer`) et
-## bouton « Quitter » (avec confirmation, aussi sur Échap).
+## boutons « Recommencer » (recharge la salle, pour les essais) et « Quitter » (avec confirmation, aussi sur Échap).
 ##
 ## Les boutons ne prennent pas le focus : Espace et les flèches restent au
 ## héros.
 
 var light_button: Button
 var render_button: Button
+var restart_button: Button
 var quit_button: Button
 var quit_dialog: ConfirmDialog
 var status_label: Label
@@ -27,7 +28,7 @@ func _ready() -> void:
 	var bar := HBoxContainer.new()
 	bar.name = "Buttons"
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	bar.offset_left = -560.0
+	bar.offset_left = -760.0
 	bar.offset_right = -20.0
 	bar.offset_top = 16.0
 	bar.alignment = BoxContainer.ALIGNMENT_END
@@ -38,6 +39,8 @@ func _ready() -> void:
 	render_button = _button("Rendu", _on_render_pressed)
 	render_button.visible = _pixel != null
 	bar.add_child(render_button)
+	restart_button = _button("Recommencer", restart)
+	bar.add_child(restart_button)
 	quit_button = _button("Quitter", ask_quit)
 	bar.add_child(quit_button)
 	status_label = Label.new()
@@ -61,6 +64,7 @@ func _process(_delta: float) -> void:
 		status_label.text = status_text(_player)
 	if _pixel != null:
 		_refresh_render()
+	_refresh_light()
 
 
 ## « Marche · Croc en main », « Course · Croc sur le côté »…
@@ -72,6 +76,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"quit"):
 		get_viewport().set_input_as_handled()
 		ask_quit()
+
+
+## Recharge la salle : héros, ennemis et caméra repartent de zéro (le rendu
+## et l'éclairage reviennent aux réglages par défaut).
+func restart() -> void:
+	get_tree().paused = false
+	if get_tree().current_scene == _room:
+		get_tree().reload_current_scene()
 
 
 func ask_quit() -> void:

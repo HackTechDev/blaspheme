@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/levels/test_chapel.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/camera/side_camera.tscn" id="3"]
 [ext_resource type="Script" path="res://scripts/ui/debug_hud.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/rendering/pixel_renderer.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/ui/player_hud.gd" id="6"]
 
 [node name="TestChapel" type="Node3D"]
 script = ExtResource("1")
@@ -17,6 +18,10 @@ target_path = NodePath("../Player")
 
 [node name="PixelRenderer" type="CanvasLayer" parent="."]
 script = ExtResource("5")
+start_mode = 1
+
+[node name="PlayerHud" type="CanvasLayer" parent="."]
+script = ExtResource("6")
 
 [node name="Hud" type="CanvasLayer" parent="."]
 script = ExtResource("4")
@@ -28,5 +33,5 @@ offset_right = 1000.0
 offset_bottom = 80.0
 theme_override_colors/font_color = Color(0.75, 0.7, 0.62, 0.8)
 theme_override_font_sizes/font_size = 18
-text = "Q/D ou ←/→ : marcher   C : marche/course   A : Croc en main/sur le côté   Espace : petit saut   Maj : roulade
+text = "Q/D ou ←/→ : marcher   C : marche/course   J : attaquer (en l'air + S : vers le bas)   A : Croc en main/sur le côté   Espace : petit saut   Maj : roulade
 Z/↑ (Croc sur le côté) : enjamber, escalader, se hisser   S/↓ : descendre au rebord, le long du mur   Espace contre un mur : lâcher   S + Espace : traverser   Échap : quitter"

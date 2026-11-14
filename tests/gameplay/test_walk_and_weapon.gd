@@ -92,6 +92,9 @@ func test_cannot_climb_wall_with_weapon_in_hand() -> void:
 	assert_eq(player.state, Player.State.GROUND)
 	player.controls.move = Vector2.ZERO
 	await press_toggle(&"weapon_toggle")
+	# Arme rangée, il peut s'approcher du mur, puis l'escalader.
+	player.controls.move.x = 1.0
+	await frames(30)
 	player.controls.move = Vector2(0.0, 1.0)
 	await frames(2)
 	assert_eq(player.state, Player.State.WALL)
@@ -146,3 +149,45 @@ func test_no_weapon_toggle_while_climbing() -> void:
 	await press_toggle(&"weapon_toggle")
 	assert_false(player.armed)
 	player.controls.move = Vector2.ZERO
+
+
+## Arme en main, le héros s'arrête avant que la lame ne touche le mur ; arme
+## rangée, il va jusqu'au mur.
+func test_weapon_in_hand_stops_before_wall() -> void:
+	await make_room([TALL_WALL], [], Vector3(-2.0, 0.0, 0.0))
+	_defaults()
+	await settle()
+	player.controls.move.x = 1.0
+	await frames(120)
+	var gap := TALL_WALL.position.x - player.global_position.x
+	assert_almost_eq(gap, Player.WEAPON_CLEARANCE, 0.03, "arrêté à la longueur du Croc")
+	assert_almost_eq(player.velocity.x, 0.0, 0.01)
+	# En courant, en sautant : toujours bloqué.
+	player.running = true
+	player.controls.jump = true
+	await frames(30)
+	player.controls.jump = false
+	await settle()
+	assert_gt(TALL_WALL.position.x - player.global_position.x, Player.WEAPON_CLEARANCE - 0.03)
+	# Rangé : il s'approche jusqu'au mur, et peut le ressortir à 1,1 m.
+	player.controls.move.x = 0.0
+	await press_toggle(&"weapon_toggle")
+	assert_false(player.armed)
+	await press_toggle(&"weapon_toggle")
+	assert_true(player.armed, "ressorti là où il s'était arrêté")
+	await press_toggle(&"weapon_toggle")
+	player.controls.move.x = 1.0
+	await frames(60)
+	assert_lt(TALL_WALL.position.x - player.global_position.x, Player.RADIUS + 0.05)
+
+
+## L'élan d'une attaque ne pousse pas la lame dans le mur.
+func test_attack_lunge_stops_before_wall() -> void:
+	await make_room([TALL_WALL], [], Vector3(0.75, 0.0, 0.0))
+	_defaults()
+	await settle()
+	for i in 3:
+		await press_attack()
+		await frames(10)
+	await frames(40)
+	assert_gt(TALL_WALL.position.x - player.global_position.x, Player.WEAPON_CLEARANCE - 0.03)

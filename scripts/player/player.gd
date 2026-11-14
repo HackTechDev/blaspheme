@@ -23,11 +23,23 @@ signal weapon_toggled(armed: bool)
 signal weapon_blocked
 ## Allure basculée (marche / course).
 signal run_toggled(running: bool)
+## Une attaque commence (`kind` : 0 à 2 enchaînement, `ATTACK_AIR`, `ATTACK_DOWN`).
+signal attacked(kind: int)
+## Un coup du héros a porté sur `target`.
+signal hit_target(target: Node3D)
+## Le héros a reçu un coup, puis est mort (avant la réapparition).
+signal hurt(hit: Hit)
+signal died
+signal respawned
 
-enum State { GROUND, AIR, HANG, CLIMB, ROLL, RECOVER, VAULT, WALL }
+enum State { GROUND, AIR, HANG, CLIMB, ROLL, RECOVER, VAULT, WALL, ATTACK, HURT, DEAD }
 
 const MASK_WORLD := 1
 const MASK_PLATFORMS := 2
+const MASK_ENEMIES := 8
+## Types d'attaque hors enchaînement (0 à 2).
+const ATTACK_AIR := 3
+const ATTACK_DOWN := 4
 const RADIUS := 0.3
 const STAND_HEIGHT := 1.8
 const LOW_HEIGHT := 0.9
@@ -55,9 +67,11 @@ const OBSTACLE_REACH := 0.6
 ## Distance maximale au bord (depuis le centre des pieds) pour se laisser
 ## pendre en appuyant sur bas.
 const EDGE_REACH := 0.7
-## Place devant le héros (depuis son centre) qu'il faut pour sortir le Croc
-## (bras tendu et lame de 0,8 m).
-const WEAPON_CLEARANCE := 1.0
+## Place devant le héros (depuis son centre) qu'occupe le Croc en main (bras
+## et lame de 0,8 m : la pointe dépasse jusqu'à 1,07 m en marchant). Il faut
+## cette place pour le sortir ; arme en main, le héros s'arrête à cette
+## distance d'un mur (la lame ne le traverse pas).
+const WEAPON_CLEARANCE := 1.1
 ## Hauteurs (au-dessus des pieds) où cette place est vérifiée.
 const WEAPON_HEIGHTS: Array[float] = [0.5, 1.0, 1.5]
 ## Seuil du stick pour une direction franche.
@@ -79,6 +93,7 @@ var _jump_held := false
 var _dodge_held := false
 var _run_held := false
 var _weapon_held := false
+var _attack_held := false
 var _up_held := false
 var _down_held := false
 var _jump_buffer := 0.0
@@ -118,6 +133,23 @@ var _turn_time := -1.0
 ## Accélération horizontale lissée (m/s²), et vitesse de l'image précédente.
 var _accel_x := 0.0
 var _prev_vx := 0.0
+## Attaque en cours (null sinon), son type, temps écoulé, appui mémorisé
+## pour enchaîner, cibles déjà touchées par ce coup.
+var _attack: AttackData
+var _attack_kind := -1
+var _attack_t := 0.0
+var _attack_queued := false
+var _attack_hits: Array[Node3D] = []
+var _swing_played := false
+## Coup suivant de l'enchaînement, et délai pour le donner après un coup.
+var _combo_next := 0
+var _combo_timer := 0.0
+## Une seule attaque en l'air par saut (rendue par un rebond).
+var _air_attack_used := false
+var _hurt_t := 0.0
+## Invulnérabilité restante après un coup reçu.
+var _invuln_t := 0.0
+var _dead_t := 0.0
 var _stand_query: CapsuleShape3D
 var _low_query: CapsuleShape3D
 
@@ -125,6 +157,7 @@ var _low_query: CapsuleShape3D
 @onready var _model: CaptiveModel = $Visual/Model
 @onready var _stand_shape: CollisionShape3D = $StandShape
 @onready var _low_shape: CollisionShape3D = $LowShape
+@onready var health: HealthComponent = $Health
 
 
 func _ready() -> void:
@@ -138,6 +171,7 @@ func _ready() -> void:
 	_low_query = CapsuleShape3D.new()
 	_low_query.radius = RADIUS - 0.03
 	_low_query.height = LOW_HEIGHT - 0.06
+	health.reset(stats.max_health)
 	_set_low(false)
 	_snap_turn()
 	_update_model(0.0)
@@ -153,6 +187,8 @@ func _physics_process(delta: float) -> void:
 	var down_pressed := down and not _down_held
 	var run_pressed := controls.run_toggle and not _run_held
 	var weapon_pressed := controls.weapon_toggle and not _weapon_held
+	var attack_pressed := controls.attack and not _attack_held
+	_attack_held = controls.attack
 	_jump_held = controls.jump
 	_dodge_held = controls.dodge
 	_run_held = controls.run_toggle
@@ -173,10 +209,24 @@ func _physics_process(delta: float) -> void:
 	_drop_timer = maxf(_drop_timer - delta, 0.0)
 	_regrab_timer = maxf(_regrab_timer - delta, 0.0)
 	_roll_cooldown = maxf(_roll_cooldown - delta, 0.0)
+	_combo_timer = maxf(_combo_timer - delta, 0.0)
+	_invuln_t = maxf(_invuln_t - delta, 0.0)
+
+	if attack_pressed and (state == State.GROUND or state == State.AIR):
+		_try_attack(down)
+		# Cet appui a lancé l'attaque : il ne compte pas pour le coup suivant.
+		attack_pressed = false
 
 	match state:
 		State.GROUND, State.AIR:
 			_update_move(delta, dodge_pressed, down_pressed)
+			_update_air_attack(delta)
+		State.ATTACK:
+			_update_attack(delta, attack_pressed, dodge_pressed)
+		State.HURT:
+			_update_hurt(delta)
+		State.DEAD:
+			_update_dead(delta)
 		State.HANG:
 			_update_hang(up_pressed or jump_pressed, down_pressed or (down and _wall_below()))
 		State.VAULT:
@@ -198,7 +248,7 @@ func _physics_process(delta: float) -> void:
 ## Range le Croc sur le côté ou le sort. Pas pendant une escalade (mains
 ## prises) ; pas de sortie si un mur est trop proche (la lame le heurterait).
 func toggle_weapon() -> void:
-	if state != State.GROUND and state != State.AIR:
+	if (state != State.GROUND and state != State.AIR) or _attack != null:
 		Sfx.play_at(&"denied", global_position, -12.0)
 		return
 	if not armed and not can_draw_weapon():
@@ -213,13 +263,35 @@ func toggle_weapon() -> void:
 ## Vrai s'il y a la place de sortir le Croc : rien de solide devant le héros
 ## sur `WEAPON_CLEARANCE`, aux hauteurs `WEAPON_HEIGHTS`.
 func can_draw_weapon() -> bool:
+	# Petite tolérance : un héros arrêté par sa lame contre un mur peut la
+	# ranger puis la ressortir.
+	return wall_distance_ahead(WEAPON_CLEARANCE) >= WEAPON_CLEARANCE - 0.02
+
+
+## Distance (depuis le centre du héros) du premier mur devant lui, aux
+## hauteurs `WEAPON_HEIGHTS`, cherché jusqu'à `reach` ; INF s'il n'y en a pas.
+func wall_distance_ahead(reach: float) -> float:
 	var space := get_world_3d().direct_space_state
+	var best := INF
 	for h in WEAPON_HEIGHTS:
 		var from := global_position + Vector3(0.0, h, 0.0)
-		var query := PhysicsRayQueryParameters3D.create(from, from + Vector3(facing * WEAPON_CLEARANCE, 0.0, 0.0), MASK_WORLD, [get_rid()])
-		if not space.intersect_ray(query).is_empty():
-			return false
-	return true
+		var query := PhysicsRayQueryParameters3D.create(from, from + Vector3(facing * reach, 0.0, 0.0), MASK_WORLD, [get_rid()])
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			best = minf(best, absf((hit["position"] as Vector3).x - global_position.x))
+	return best
+
+
+## Arme en main, le héros n'avance pas plus près d'un mur que
+## `WEAPON_CLEARANCE` : la lame ne le traverse pas.
+func _block_weapon_at_walls(delta: float) -> void:
+	if not armed or velocity.x * facing <= 0.0:
+		return
+	var wall := wall_distance_ahead(WEAPON_CLEARANCE + absf(velocity.x) * delta + 0.05)
+	if wall == INF:
+		return
+	var allowed := maxf(wall - WEAPON_CLEARANCE, 0.0) / delta
+	velocity.x = facing * minf(absf(velocity.x), allowed)
 
 
 ## Vitesse au sol de l'allure choisie.
@@ -227,9 +299,26 @@ func move_speed() -> float:
 	return stats.run_speed if running else stats.walk_speed
 
 
-## Vrai pendant la fenêtre d'invulnérabilité de la roulade.
+## Vrai quand aucun coup ne porte : fenêtre d'invulnérabilité de la
+## roulade, temps qui suit un coup reçu, mort.
 func is_invulnerable() -> bool:
+	if state == State.DEAD or _invuln_t > 0.0:
+		return true
 	return state == State.ROLL and _roll_t >= stats.roll_iframes_start and _roll_t <= stats.roll_iframes_end
+
+
+func is_dead() -> bool:
+	return state == State.DEAD
+
+
+## Type de l'attaque en cours (voir `attacked`), -1 sans attaque.
+func attack_kind() -> int:
+	return _attack_kind if _attack != null else -1
+
+
+## Vrai pendant la phase de coup (zone active) de l'attaque en cours.
+func is_attack_active() -> bool:
+	return _attack != null and _attack.is_active(_attack_t)
 
 
 ## Vrai si le héros est debout ou en marche au sol.
@@ -246,7 +335,20 @@ func teleport(at: Vector3, face: float = 1.0) -> void:
 	state = State.AIR
 	_set_low(false)
 	_jumping = false
+	_end_attack()
 	reset_physics_interpolation()
+
+
+## Réapparition après la mort : vie pleine, sans invulnérabilité.
+func respawn(at: Vector3, face: float = 1.0) -> void:
+	health.reset(stats.max_health)
+	_invuln_t = 0.0
+	_hurt_t = 0.0
+	_dead_t = 0.0
+	_combo_timer = 0.0
+	_air_attack_used = false
+	teleport(at, face)
+	respawned.emit()
 
 
 # --- Course et saut --------------------------------------------------------
@@ -315,6 +417,7 @@ func _update_move(delta: float, dodge_pressed: bool, down_pressed: bool) -> void
 	velocity.y = maxf(velocity.y - gravity * delta, -stats.max_fall_speed)
 
 	_update_platform_mask()
+	_block_weapon_at_walls(delta)
 	var fall_speed := -velocity.y
 	move_and_slide()
 	if is_on_floor():
@@ -322,6 +425,9 @@ func _update_move(delta: float, dodge_pressed: bool, down_pressed: bool) -> void
 		state = State.GROUND
 		_coyote = stats.coyote_time
 		_jumping = false
+		_air_attack_used = false
+		if _attack_kind == ATTACK_AIR or _attack_kind == ATTACK_DOWN:
+			_end_attack()
 		if was_airborne:
 			_land(fall_speed)
 	else:
@@ -682,6 +788,205 @@ func _update_climb(delta: float) -> void:
 		ledge_climbed.emit()
 
 
+# --- Combat ----------------------------------------------------------------
+
+## Attaque demandée (au sol : enchaînement ; en l'air : attaque en l'air, ou
+## vers le bas avec `down`). Le Croc sort tout seul s'il était sur le côté.
+func _try_attack(down: bool) -> void:
+	if state == State.AIR and (_attack != null or _air_attack_used):
+		return
+	if not armed:
+		if not can_draw_weapon():
+			weapon_blocked.emit()
+			Sfx.play_at(&"denied", global_position, -12.0)
+			return
+		armed = true
+		weapon_toggled.emit(true)
+	if state == State.GROUND:
+		_start_ground_attack(_combo_next if _combo_timer > 0.0 else 0)
+	else:
+		_air_attack_used = true
+		_begin_attack(stats.down_attack if down else stats.air_attack, ATTACK_DOWN if down else ATTACK_AIR)
+
+
+func _start_ground_attack(kind: int) -> void:
+	# On peut se retourner entre deux coups.
+	var input_x := controls.move.x if absf(controls.move.x) > DEADZONE else 0.0
+	if input_x != 0.0:
+		facing = signf(input_x)
+	state = State.ATTACK
+	_jumping = false
+	_combo_timer = 0.0
+	_begin_attack(stats.combo[kind], kind)
+
+
+func _begin_attack(data: AttackData, kind: int) -> void:
+	_attack = data
+	_attack_kind = kind
+	_attack_t = 0.0
+	_attack_queued = false
+	_attack_hits.clear()
+	_swing_played = false
+	attacked.emit(kind)
+
+
+func _end_attack() -> void:
+	_attack = null
+	_attack_kind = -1
+	_attack_queued = false
+
+
+## Enchaînement au sol : élan pendant la préparation et le coup, zone active,
+## appui mémorisé pour le coup suivant (donné à la fin du coup), roulade
+## possible pendant le retour.
+func _update_attack(delta: float, attack_pressed: bool, dodge_pressed: bool) -> void:
+	_attack_t += delta
+	if attack_pressed:
+		_attack_queued = true
+	var strike_end := _attack.startup + _attack.active
+	if _attack_t < strike_end:
+		velocity.x = facing * _attack.lunge * (1.0 - _attack_t / strike_end)
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, stats.ground_decel * delta)
+	velocity.y = maxf(velocity.y - stats.fall_gravity * delta, -stats.max_fall_speed)
+	_update_platform_mask()
+	_block_weapon_at_walls(delta)
+	move_and_slide()
+	_strike()
+	var kind := _attack_kind
+	var last := kind >= stats.combo.size() - 1
+	if _attack_t >= strike_end and is_on_floor():
+		if dodge_pressed:
+			_end_attack()
+			state = State.GROUND
+			_start_roll(controls.move.x if absf(controls.move.x) > DEADZONE else 0.0)
+			return
+		# Coup suivant dès la fin du coup (une partie du retour est sautée).
+		if _attack_queued and not last and _attack_t >= strike_end + _attack.recovery * 0.25:
+			_start_ground_attack(kind + 1)
+			return
+	if _attack_t >= _attack.total():
+		var queued := _attack_queued
+		_end_attack()
+		state = State.GROUND if is_on_floor() else State.AIR
+		_combo_next = 0 if last else kind + 1
+		_combo_timer = 0.0 if last else stats.combo_window
+		if queued and last and state == State.GROUND:
+			_start_ground_attack(0)
+
+
+## Attaque en l'air ou vers le bas, pendant le saut ou la chute (le héros
+## garde son contrôle aérien).
+func _update_air_attack(delta: float) -> void:
+	if _attack == null or state != State.AIR:
+		return
+	_attack_t += delta
+	_strike()
+	if _attack != null and _attack_t >= _attack.total():
+		_end_attack()
+
+
+## Pendant la phase de coup : touche une fois chaque cible de la zone.
+func _strike() -> void:
+	if _attack == null or not _attack.is_active(_attack_t):
+		return
+	if not _swing_played:
+		_swing_played = true
+		Sfx.play_at(&"swing_heavy" if _attack.heavy else &"swing", global_position + Vector3.UP, -6.0)
+	var a := _attack
+	var near := minf(a.reach_min, a.reach_max)
+	var center := global_position + Vector3(facing * (a.reach_min + a.reach_max) * 0.5, (a.low + a.high) * 0.5, 0.0)
+	var half := Vector3((a.reach_max - near) * 0.5, (a.high - a.low) * 0.5, 0.6)
+	var landed := false
+	for target in Hit.query_targets(get_world_3d().direct_space_state, center, half, MASK_ENEMIES, [get_rid()]):
+		if _attack_hits.has(target):
+			continue
+		_attack_hits.append(target)
+		var dir := facing
+		if _attack_kind == ATTACK_DOWN:
+			dir = signf(target.global_position.x - global_position.x)
+		var hit := Hit.make(a.damage, dir, a.knockback, self, a.heavy)
+		if target.call(&"take_hit", hit):
+			landed = true
+			hit_target.emit(target)
+			EventBus.hit_landed.emit(target, hit)
+	if landed and _attack_kind == ATTACK_DOWN:
+		# Rebond sur la cible ; une nouvelle attaque en l'air est permise.
+		velocity.y = stats.pogo_speed
+		_jumping = false
+		_air_attack_used = false
+		_end_attack()
+
+
+## Avancement de l'attaque pour le modèle : de 0 à 1 pendant la préparation,
+## de 1 à 2 pendant le coup, de 2 à 3 pendant le retour ; -1 sans attaque.
+func _attack_phase() -> float:
+	if _attack == null:
+		return -1.0
+	var a := _attack
+	if _attack_t < a.startup:
+		return _attack_t / maxf(a.startup, 0.001)
+	if _attack_t < a.startup + a.active:
+		return 1.0 + (_attack_t - a.startup) / maxf(a.active, 0.001)
+	return minf(2.0 + (_attack_t - a.startup - a.active) / maxf(a.recovery, 0.001), 3.0)
+
+
+## Reçoit un coup : dégâts, recul et invulnérabilité ; renvoie faux s'il ne
+## porte pas (roulade, invulnérabilité, mort).
+func take_hit(hit: Hit) -> bool:
+	if is_invulnerable():
+		return false
+	health.take_damage(hit.damage)
+	_invuln_t = stats.hurt_invulnerability
+	_end_attack()
+	hurt.emit(hit)
+	Sfx.play_at(&"hurt", global_position + Vector3.UP, -4.0)
+	if not health.is_alive():
+		_die(hit)
+		return true
+	# Se hisser ou enjamber : trajet scripté, le coup ne l'interrompt pas.
+	if state == State.CLIMB or state == State.VAULT:
+		return true
+	if state == State.ROLL and _can_stand():
+		_set_low(false)
+	state = State.HURT
+	_hurt_t = 0.0
+	_jumping = false
+	velocity = Vector3(hit.direction * stats.hurt_knockback, stats.hurt_lift, 0.0)
+	return true
+
+
+func _update_hurt(delta: float) -> void:
+	_hurt_t += delta
+	velocity.x = move_toward(velocity.x, 0.0, stats.ground_decel * 0.4 * delta)
+	velocity.y = maxf(velocity.y - stats.fall_gravity * delta, -stats.max_fall_speed)
+	_update_platform_mask()
+	move_and_slide()
+	if _hurt_t >= stats.hurt_time and (is_on_floor() or _hurt_t >= stats.hurt_time * 2.0):
+		state = State.GROUND if is_on_floor() else State.AIR
+		if state == State.GROUND:
+			_coyote = stats.coyote_time
+
+
+func _die(hit: Hit) -> void:
+	if state == State.ROLL and _can_stand():
+		_set_low(false)
+	state = State.DEAD
+	_dead_t = 0.0
+	_jumping = false
+	velocity = Vector3(hit.direction * 2.0, 2.0, 0.0)
+	Sfx.play_at(&"death", global_position + Vector3.UP, -2.0)
+	died.emit()
+
+
+func _update_dead(delta: float) -> void:
+	_dead_t += delta
+	velocity.x = move_toward(velocity.x, 0.0, stats.ground_decel * 0.3 * delta)
+	velocity.y = maxf(velocity.y - stats.fall_gravity * delta, -stats.max_fall_speed)
+	_update_platform_mask()
+	move_and_slide()
+
+
 # --- Roulade ---------------------------------------------------------------
 
 func _start_roll(input_x: float) -> void:
@@ -794,6 +1099,12 @@ func _update_model(delta: float) -> void:
 	_model.drive = clampf(_accel_x * forward_x / stats.ground_accel, -1.0, 1.0) if state == State.GROUND else 0.0
 	_model.move_ratio = clampf(absf(velocity.x) / stats.run_speed, 0.0, 1.0) if state == State.GROUND else 0.0
 	_model.armed = armed
+	_model.attack_kind = attack_kind()
+	_model.attack_phase = _attack_phase()
+	_model.hurt_progress = _hurt_t / stats.hurt_time if state == State.HURT else -1.0
+	_model.dead_progress = _dead_t if state == State.DEAD else -1.0
+	# Clignote pendant l'invulnérabilité qui suit un coup.
+	_visual.visible = _invuln_t <= 0.0 or state == State.HURT or state == State.DEAD or fmod(_invuln_t, 0.12) < 0.08
 	_model.airborne = state == State.AIR
 	_model.vertical_speed = velocity.y
 	_model.hanging = state == State.HANG

@@ -25,24 +25,26 @@ func _hud() -> DebugHud:
 
 func test_light_button_cycles_levels() -> void:
 	var hud := _hud()
-	var env := (level.get_node("WorldEnvironment") as WorldEnvironment).environment
-	var base := env.ambient_light_energy
-	assert_eq(hud.light_button.text, "Lumière : normale")
-	hud.light_button.pressed.emit()
-	assert_eq(level.light_level, 1)
-	assert_eq(hud.light_button.text, "Lumière : forte")
-	assert_gt(env.ambient_light_energy, base)
-	hud.light_button.pressed.emit()
+	await get_tree().process_frame
+	assert_eq(level.light_level, 2, "lumière maximale au lancement")
 	assert_eq(hud.light_button.text, "Lumière : maximale")
 	hud.light_button.pressed.emit()
 	assert_eq(level.light_level, 0)
-	assert_almost_eq(env.ambient_light_energy, base, 0.0001, "retour à l'éclairage voulu")
+	assert_eq(hud.light_button.text, "Lumière : normale")
+	var env := (level.get_node("WorldEnvironment") as WorldEnvironment).environment
+	var base := env.ambient_light_energy
+	hud.light_button.pressed.emit()
+	assert_eq(hud.light_button.text, "Lumière : forte")
+	assert_gt(env.ambient_light_energy, base)
+	hud.light_button.pressed.emit()
+	assert_eq(level.light_level, 2)
 
 
 func test_buttons_do_not_take_focus() -> void:
 	var hud := _hud()
 	assert_eq(hud.light_button.focus_mode, Control.FOCUS_NONE)
 	assert_eq(hud.quit_button.focus_mode, Control.FOCUS_NONE)
+	assert_eq(hud.restart_button.focus_mode, Control.FOCUS_NONE)
 
 
 func test_quit_button_asks_confirmation_and_pauses() -> void:
@@ -64,3 +66,13 @@ func test_status_shows_gait_and_weapon() -> void:
 	level.player.armed = false
 	await get_tree().process_frame
 	assert_eq(hud.status_label.text, "Course · Croc sur le côté")
+
+
+## « Recommencer » ne recharge que la salle en cours (ici, la salle de test
+## n'est pas la scène principale : rien ne se passe).
+func test_restart_button_is_safe_outside_main_scene() -> void:
+	var hud := _hud()
+	assert_eq(hud.restart_button.text, "Recommencer")
+	hud.restart_button.pressed.emit()
+	await get_tree().process_frame
+	assert_true(is_instance_valid(level))

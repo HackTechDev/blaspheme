@@ -5,6 +5,7 @@ extends Node3D
 ## Perspective à faible focale : le décor en profondeur défile moins vite que
 ## le plan de jeu (parallaxe naturelle). Le cadre anticipe la direction du
 ## regard, suit plus vite en chute, et reste dans les limites de la salle.
+## Elle tremble brièvement quand un coup porte (plus fort sur le héros).
 
 @export var target_path: NodePath
 ## Distance au plan de jeu (z = 0) et angle de champ vertical.
@@ -24,6 +25,9 @@ extends Node3D
 var _focus := Vector3.ZERO
 var _ahead := 0.0
 var _target: Node3D
+## Amplitude du tremblement (m), qui s'amortit.
+var _shake := 0.0
+var _shake_t := 0.0
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -31,7 +35,20 @@ var _target: Node3D
 func _ready() -> void:
 	camera.fov = fov
 	_target = get_node_or_null(target_path) as Node3D
+	EventBus.hit_landed.connect(_on_hit_landed)
 	snap()
+
+
+## Tremblement d'amplitude `amount` (m).
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
+
+
+func _on_hit_landed(target: Node3D, hit: Hit) -> void:
+	if target == _target:
+		shake(0.12)
+	else:
+		shake(0.07 if hit.heavy else 0.035)
 
 
 ## Place la caméra sur sa cible sans transition.
@@ -54,6 +71,8 @@ func _physics_process(delta: float) -> void:
 	var rate := fall_rate if goal.y < _focus.y - 1.0 else vertical_rate
 	_focus.y = lerpf(_focus.y, goal.y, 1.0 - exp(-rate * delta))
 	_focus = _clamp(_focus)
+	_shake = maxf(_shake - delta * 0.6, 0.0)
+	_shake_t += delta
 	_place()
 
 
@@ -61,6 +80,8 @@ func _place() -> void:
 	global_position = _focus
 	camera.position = Vector3(0.0, elevation, distance)
 	camera.look_at(global_position, Vector3.UP)
+	if _shake > 0.0:
+		camera.position += Vector3(sin(_shake_t * 61.0), sin(_shake_t * 47.0 + 1.3), 0.0) * _shake
 
 
 func _target_facing() -> float:

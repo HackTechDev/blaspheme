@@ -1,6 +1,6 @@
 class_name PlayerStats
 extends Resource
-## Réglages de déplacement du héros (m, s, m/s, m/s²).
+## Réglages de déplacement et de combat du héros (m, s, m/s, m/s²).
 
 @export_group("Course")
 ## Allure par défaut : marche lourde ; la course se bascule (C).
@@ -64,6 +64,32 @@ extends Resource
 @export var roll_iframes_end: float = 0.36
 ## Délai entre deux roulades.
 @export var roll_cooldown: float = 0.15
+
+@export_group("Combat")
+@export var max_health: float = 100.0
+## Enchaînement au sol (3 coups) : vif, vif, puis lourd.
+@export var combo: Array[AttackData] = [
+	AttackData.make(0.1, 0.1, 0.24, 10.0, 1.45, 1.6, 2.5),
+	AttackData.make(0.09, 0.1, 0.26, 10.0, 1.45, 1.6, 2.5),
+	AttackData.make(0.2, 0.12, 0.42, 20.0, 1.65, 2.6, 5.0, true),
+]
+## Délai après la fin d'un coup pendant lequel une nouvelle attaque continue
+## l'enchaînement.
+@export var combo_window: float = 0.22
+## Attaque en l'air (une par saut) et attaque vers le bas (bas + attaque en
+## l'air) ; celle-ci fait rebondir le héros quand elle touche.
+@export var air_attack: AttackData = AttackData.make(0.08, 0.14, 0.22, 10.0, 1.4, 0.0, 2.0).with_zone(0.0, 1.4, 0.1, 1.8)
+@export var down_attack: AttackData = AttackData.make(0.08, 0.3, 0.15, 12.0, 0.6, 0.0, 1.0).with_zone(-0.6, 0.6, -0.9, 0.5)
+## Vitesse de rebond (m/s) après une attaque vers le bas qui touche.
+@export var pogo_speed: float = 6.5
+## Coup reçu : recul (m/s), durée sans contrôle, puis invulnérabilité
+## (depuis le coup).
+@export var hurt_knockback: float = 4.5
+@export var hurt_lift: float = 3.0
+@export var hurt_time: float = 0.35
+@export var hurt_invulnerability: float = 1.0
+## Temps entre la mort et la réapparition (effondrement puis fondu).
+@export var death_time: float = 1.6
 
 
 ## Vitesse verticale de départ pour atteindre `jump_height`.

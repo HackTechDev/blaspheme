@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/player/captive_model.gd" id="2"]
 [ext_resource type="Resource" path="res://data/player/captive.tres" id="3"]
+[ext_resource type="Script" path="res://scripts/components/health_component.gd" id="4"]
 
 [sub_resource type="CapsuleShape3D" id="stand"]
 radius = 0.3
@@ -42,3 +43,6 @@ omni_attenuation = 1.6
 
 [node name="Model" type="Node3D" parent="Visual"]
 script = ExtResource("2")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("4")

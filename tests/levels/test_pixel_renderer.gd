@@ -22,9 +22,11 @@ func _pixel() -> PixelRenderer:
 	return level.get_node("PixelRenderer") as PixelRenderer
 
 
-func test_starts_with_normal_rendering() -> void:
-	assert_eq(_pixel().mode, 0)
-	assert_false(get_tree().root.disable_3d)
+func test_starts_with_pixel_540() -> void:
+	await get_tree().process_frame
+	assert_eq(_pixel().mode, 1)
+	assert_eq(_pixel().pixel_size.y, 540)
+	assert_true(get_tree().root.disable_3d)
 
 
 func test_pixel_mode_renders_small_image() -> void:
@@ -76,11 +78,13 @@ func test_camera_snapped_to_pixel_grid() -> void:
 
 func test_hud_button_cycles_render_modes() -> void:
 	var hud := level.get_node("Hud") as DebugHud
-	assert_eq(hud.render_button.text, "Rendu : normal")
-	hud.render_button.pressed.emit()
-	assert_eq(_pixel().mode, 1)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	assert_eq(hud.render_button.text, "Rendu : pixel 540")
-	for i in PixelRenderer.MODE_HEIGHTS.size() - 1:
+	hud.render_button.pressed.emit()
+	assert_eq(_pixel().mode, 2)
+	assert_eq(hud.render_button.text, "Rendu : pixel 360")
+	for i in PixelRenderer.MODE_HEIGHTS.size() - 2:
 		hud.render_button.pressed.emit()
 	assert_eq(_pixel().mode, 0)
 	assert_eq(hud.render_button.focus_mode, Control.FOCUS_NONE)

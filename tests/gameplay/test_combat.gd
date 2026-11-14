@@ -1,0 +1,153 @@
+extends RoomTest
+## Attaques du héros : enchaînement de trois coups, Croc sorti en attaquant,
+## attaques en l'air et vers le bas, dégâts portés.
+
+
+## Héros au sol, Croc en main, en marche (état par défaut d'un héros neuf).
+func _ready_to_fight() -> void:
+	player.running = false
+	player.armed = true
+	await settle()
+
+
+## Attend que l'attaque en cours soit du type `kind` (au plus `max_frames`).
+func _wait_kind(kind: int, max_frames: int = 60) -> int:
+	return await frames_until(func() -> bool: return player.attack_kind() == kind, max_frames)
+
+
+func test_three_hit_combo() -> void:
+	await make_room()
+	await _ready_to_fight()
+	watch_signals(player)
+	await press_attack()
+	assert_eq(player.attack_kind(), 0)
+	assert_eq(player.state, Player.State.ATTACK)
+	# Appui pendant le coup : le suivant part à la fin du coup.
+	await frames(4)
+	await press_attack()
+	assert_gt(await _wait_kind(1), -1, "deuxième coup")
+	await press_attack()
+	assert_gt(await _wait_kind(2), -1, "troisième coup")
+	assert_signal_emit_count(player, "attacked", 3)
+	assert_eq(get_signal_parameters(player, "attacked", 2), [2])
+	assert_true(player.stats.combo[2].heavy, "le dernier coup est lourd")
+	# Fin de l'enchaînement : retour au sol.
+	assert_gt(await frames_until(func() -> bool: return player.state == Player.State.GROUND, 90), -1)
+
+
+func test_slow_presses_restart_the_combo() -> void:
+	await make_room()
+	await _ready_to_fight()
+	await press_attack()
+	await frames_until(func() -> bool: return player.attack_kind() == -1, 60)
+	# Dans le délai : deuxième coup.
+	await press_attack()
+	assert_eq(player.attack_kind(), 1)
+	await frames_until(func() -> bool: return player.attack_kind() == -1, 60)
+	await frames(ceili(player.stats.combo_window * 60.0) + 6)
+	await press_attack()
+	assert_eq(player.attack_kind(), 0, "trop tard : l'enchaînement recommence")
+
+
+func test_attack_draws_the_weapon() -> void:
+	await make_room()
+	player.running = false
+	await settle()
+	assert_false(player.armed)
+	watch_signals(player)
+	await press_attack()
+	assert_true(player.armed, "le Croc sort tout seul")
+	assert_signal_emitted_with_parameters(player, "weapon_toggled", [true])
+	assert_eq(player.attack_kind(), 0)
+
+
+func test_attack_blocked_when_weapon_cannot_be_drawn() -> void:
+	await make_room([Rect2(0.7, 0.0, 1.0, 3.0)])
+	player.running = false
+	await settle()
+	watch_signals(player)
+	await press_attack()
+	assert_false(player.armed)
+	assert_signal_emitted(player, "weapon_blocked")
+	assert_eq(player.attack_kind(), -1)
+	assert_eq(player.state, Player.State.GROUND)
+
+
+func test_hit_damages_enemy_once_per_swing() -> void:
+	await make_room()
+	await _ready_to_fight()
+	var enemy := make_passive(await add_penitent(Vector3(1.3, 0.0, 0.0)))
+	var full := enemy.health.health
+	await press_attack()
+	await frames_until(func() -> bool: return player.attack_kind() == -1, 60)
+	assert_almost_eq(enemy.health.health, full - player.stats.combo[0].damage, 0.01, "un seul coup porté")
+
+
+func test_combo_kills_penitent() -> void:
+	await make_room()
+	await _ready_to_fight()
+	var enemy := make_passive(await add_penitent(Vector3(1.3, 0.0, 0.0)))
+	watch_signals(enemy)
+	for i in 12:
+		if enemy.is_dead():
+			break
+		await press_attack()
+		await frames(8)
+	assert_true(enemy.is_dead())
+	assert_signal_emitted(enemy, "died")
+	assert_eq(enemy.collision_layer, 0, "plus de coups reçus")
+	assert_false(enemy.take_hit(Hit.make(10.0, 1.0, 0.0)))
+
+
+func test_one_air_attack_per_jump() -> void:
+	await make_room()
+	await _ready_to_fight()
+	watch_signals(player)
+	await press_jump(10)
+	await press_attack()
+	assert_eq(player.attack_kind(), Player.ATTACK_AIR)
+	await frames(3)
+	await press_attack()
+	assert_signal_emit_count(player, "attacked", 1)
+	await settle()
+	assert_eq(player.attack_kind(), -1, "l'attaque s'arrête à la réception")
+	await press_jump(10)
+	await press_attack()
+	assert_signal_emit_count(player, "attacked", 2, "nouveau saut, nouvelle attaque")
+
+
+func test_down_attack_bounces_on_enemy() -> void:
+	await make_room([], [], Vector3(0.0, 3.2, 0.0))
+	player.armed = true
+	var enemy := make_passive(await add_penitent(Vector3(0.0, 0.0, 0.0)))
+	var full := enemy.health.health
+	player.controls.move.y = -1.0
+	await press_attack()
+	assert_eq(player.attack_kind(), Player.ATTACK_DOWN)
+	var bounced := await frames_until(func() -> bool: return player.velocity.y > 3.0, 40)
+	player.controls.move.y = 0.0
+	assert_gt(bounced, -1, "rebond sur l'ennemi")
+	assert_lt(enemy.health.health, full)
+
+
+func test_roll_cancels_attack_recovery() -> void:
+	await make_room()
+	await _ready_to_fight()
+	await press_attack()
+	var a := player.stats.combo[0]
+	await frames(ceili((a.startup + a.active) * 60.0) + 2)
+	assert_eq(player.state, Player.State.ATTACK)
+	await press_dodge()
+	assert_eq(player.state, Player.State.ROLL)
+
+
+## Le héros traverse les ennemis (on passe derrière eux en roulant).
+func test_player_passes_through_enemies() -> void:
+	await make_room()
+	player.running = true
+	var enemy := await add_penitent(Vector3(2.0, 0.0, 0.0), 1.0)
+	enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	await settle()
+	player.controls.move.x = 1.0
+	await frames(70)
+	assert_gt(player.global_position.x, 3.0)

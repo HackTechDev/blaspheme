@@ -68,6 +68,47 @@ const VAULT_PUSH := Vector3(0.22, 0.05, -0.25)
 ## chaque main).
 const WALL_STRIDE := 0.9
 
+# Attaques : pour chaque type (enchaînement 1 à 3, en l'air, vers le bas),
+# pose aux instants 0 (garde), 1 (fin de la préparation), 2 (fin du coup) et
+# 3 (retour en garde) : main droite (repère du torse), inclinaison du Croc,
+# buste penché (lean) et tourné (twist).
+const ATTACK_HAND: Array = [
+	# 1 : taille en diagonale, de haut derrière l'épaule à bas devant.
+	[Vector3(0.27, 0.1, -0.2), Vector3(0.3, 0.78, 0.12), Vector3(0.18, 0.02, -0.5), Vector3(0.27, 0.1, -0.2)],
+	# 2 : revers montant, de bas derrière à haut devant.
+	[Vector3(0.27, 0.1, -0.2), Vector3(0.32, -0.02, 0.28), Vector3(0.12, 0.72, -0.42), Vector3(0.27, 0.1, -0.2)],
+	# 3 : coup lourd par-dessus la tête, jusqu'au sol devant.
+	[Vector3(0.27, 0.1, -0.2), Vector3(0.12, 0.98, 0.1), Vector3(0.14, -0.12, -0.52), Vector3(0.27, 0.1, -0.2)],
+	# En l'air : taille horizontale.
+	[Vector3(0.3, 0.2, -0.1), Vector3(0.34, 0.55, 0.28), Vector3(0.08, 0.42, -0.52), Vector3(0.3, 0.2, -0.1)],
+	# Vers le bas : Croc levé, puis planté sous les pieds.
+	[Vector3(0.3, 0.2, -0.1), Vector3(0.22, 0.7, -0.15), Vector3(0.1, -0.25, -0.12), Vector3(0.1, -0.2, -0.12)],
+]
+# Inclinaison du Croc : 0 = lame dans le prolongement de l'avant-bras ;
+# positive, elle bascule vers l'avant du poignet (avant-bras levé : du haut
+# vers l'avant puis le bas ; tendu devant : vers le haut).
+const ATTACK_TILT: Array = [
+	[1.15, -0.7, -0.2, 1.15],
+	[1.15, -0.8, 0.5, 1.15],
+	[1.15, -1.8, -0.3, 1.15],
+	[1.2, 0.2, 0.0, 1.2],
+	[1.2, 2.9, 0.05, 0.05],
+]
+const ATTACK_LEAN: Array = [
+	[0.0, 0.12, -0.32, -0.05],
+	[0.0, -0.05, -0.15, -0.05],
+	[0.0, 0.22, -0.55, -0.1],
+	[0.0, 0.05, -0.2, 0.0],
+	[0.0, 0.1, -0.35, -0.3],
+]
+const ATTACK_TWIST: Array = [
+	[0.15, 0.4, -0.35, 0.1],
+	[0.15, 0.45, -0.3, 0.1],
+	[0.15, 0.2, -0.2, 0.1],
+	[0.0, 0.55, -0.5, 0.0],
+	[0.0, 0.1, 0.0, 0.0],
+]
+
 # Réception lourde (instants 0..1 de la récupération) : un genou à terre,
 # main gauche au sol, puis redressement.
 const RECOVER_TIMES: Array[float] = [0.0, 0.15, 0.6, 1.0]
@@ -125,6 +166,14 @@ var vault_progress: float = -1.0
 ## Agrippé à un mur, et distance parcourue le long du mur (cadence des prises).
 var wall_climbing: bool = false
 var wall_travel: float = 0.0
+## Attaque en cours (-1 sans attaque ; voir `Player.attacked`) et son
+## avancement : 0 à 1 préparation, 1 à 2 coup, 2 à 3 retour.
+var attack_kind: int = -1
+var attack_phase: float = -1.0
+## Coup reçu (0 à 1 pendant le recul) ; mort (secondes depuis la mort).
+## Négatifs hors de ces états.
+var hurt_progress: float = -1.0
+var dead_progress: float = -1.0
 
 var _body: Node3D
 var _hips: Node3D
@@ -192,7 +241,7 @@ class Pose:
 
 
 func _ready() -> void:
-	add_to_group(&"captive_model")
+	add_to_group(&"pixel_animated")
 	_m_coat = _mat(coat_color, 0.9)
 	_m_leather = _mat(leather_color, 0.6)
 	_m_skin = _mat(skin_color, 0.75)
@@ -232,7 +281,11 @@ func _process(frame_delta: float) -> void:
 	_time += delta
 	_land_kick = maxf(_land_kick - delta * 4.0, 0.0)
 	var pose := Pose.new()
-	if climb_progress >= 0.0:
+	if dead_progress >= 0.0:
+		_pose_dead(pose, dead_progress)
+	elif hurt_progress >= 0.0:
+		_pose_hurt(pose, hurt_progress)
+	elif climb_progress >= 0.0:
 		_pose_climb(pose, climb_progress)
 	elif vault_progress >= 0.0:
 		_pose_vault(pose, vault_progress)
@@ -248,6 +301,8 @@ func _process(frame_delta: float) -> void:
 		_pose_air(pose)
 	else:
 		_pose_ground(pose, delta)
+	if attack_kind >= 0 and attack_phase >= 0.0 and dead_progress < 0.0 and hurt_progress < 0.0:
+		_pose_attack(pose, attack_kind, attack_phase)
 	_apply(pose, delta)
 
 
@@ -440,6 +495,73 @@ func _pose_recover(p: Pose, t: float) -> void:
 	p.rate = 22.0
 
 
+## Attaque, par-dessus la pose de base (au sol ou en l'air) : bras droit,
+## Croc et buste suivent les images clés `ATTACK_*` ; au sol, fente (pied
+## gauche devant) ; vers le bas, jambes repliées.
+func _pose_attack(p: Pose, kind: int, phase: float) -> void:
+	var i := clampi(floori(phase), 0, 2)
+	var u := clampf(phase - float(i), 0.0, 1.0)
+	# Préparation et retour adoucis ; coup qui part vite et freine.
+	var w := 1.0 - (1.0 - u) * (1.0 - u) if i == 1 else smoothstep(0.0, 1.0, u)
+	var hands: Array = ATTACK_HAND[kind]
+	var tilts: Array = ATTACK_TILT[kind]
+	var leans: Array = ATTACK_LEAN[kind]
+	var twists: Array = ATTACK_TWIST[kind]
+	p.right = (hands[i] as Vector3).lerp(hands[i + 1], w)
+	p.sword_tilt = lerpf(tilts[i], tilts[i + 1], w)
+	p.lean += lerpf(leans[i], leans[i + 1], w)
+	p.twist = lerpf(twists[i], twists[i + 1], w)
+	p.sheath = 0.0
+	# Bras gauche écarté pour l'équilibre, plus haut au moment du coup.
+	var strike := 1.0 - absf(phase - 1.6) / 1.6
+	p.left = Vector3(-0.36, 0.18 + 0.18 * strike, -0.12 + 0.2 * strike)
+	if kind <= 2:
+		# Fente : jambe gauche devant, droite derrière, bassin abaissé.
+		var lunge := clampf(phase, 0.0, 1.0) * (1.0 - clampf(phase - 2.0, 0.0, 1.0))
+		var deep := 1.4 if kind == 2 else 1.0
+		var dip := 0.08 * lunge * deep
+		var bend := _knee_bend(dip)
+		p.hips_y = HIP_HEIGHT - dip
+		p.thigh = Vector2(0.45 * lunge * deep + bend, -0.35 * lunge * deep + bend)
+		p.knee = Vector2(-0.35 * lunge - 2.0 * bend, -0.2 * lunge - 2.0 * bend)
+		p.head = Vector2(0.1 - 0.3 * p.lean, 0.0)
+	elif kind == 4:
+		p.thigh = Vector2(1.1, 0.9)
+		p.knee = Vector2(-1.6, -1.4)
+	p.rate = 40.0
+
+
+## Coup reçu : rejeté en arrière, bras écartés, tête renversée.
+func _pose_hurt(p: Pose, t: float) -> void:
+	var k := 1.0 - smoothstep(0.4, 1.0, t)
+	p.lean = 0.4 * k
+	p.head = Vector2(-0.5 * k, 0.0)
+	p.thigh = Vector2(0.35, -0.1) * k
+	p.knee = Vector2(-0.5, -0.4) * k
+	p.left = Vector3(-0.42, 0.3, 0.15)
+	p.right = Vector3(0.42, 0.25, 0.1)
+	p.sword_tilt = 0.3
+	p.coat = 0.4 * k
+	p.coat_swing = -0.5 * k
+	p.rate = 28.0
+
+
+## Mort : tombe à genoux (0,5 s), puis s'effondre vers l'avant.
+func _pose_dead(p: Pose, t: float) -> void:
+	var kneel := smoothstep(0.0, 0.45, t)
+	var slump := smoothstep(0.45, 1.1, t)
+	p.hips_y = lerpf(HIP_HEIGHT, 0.5, kneel)
+	p.thigh = Vector2(1.45, 0.1) * kneel
+	p.knee = Vector2(-1.45, -1.55) * kneel
+	p.lean = -0.25 * kneel - 0.95 * slump
+	p.head = Vector2(-0.4 * kneel - 0.4 * slump, 0.0)
+	p.left = Vector3(-0.3, 0.06, -0.05).lerp(Vector3(-0.22, -0.2, -0.45), slump)
+	p.right = Vector3(0.3, 0.06, -0.05).lerp(Vector3(0.28, -0.25, -0.4), slump)
+	p.sword_tilt = 0.4
+	p.coat = 0.3 * kneel
+	p.rate = 10.0
+
+
 ## Mains sur le rebord (`ledge`, repère du modèle), ramenées dans le repère
 ## du torse de la pose `p`.
 func _ledge_hands(p: Pose) -> Array[Vector3]:
@@ -496,7 +618,9 @@ func _apply(p: Pose, delta: float) -> void:
 
 	# Croc : dans la main droite, ou porté sur le côté (rangé par le joueur,
 	# ou quand les mains servent).
-	_sheath = move_toward(_sheath, maxf(p.sheath, 0.0 if armed else 1.0), delta / SHEATH_TIME)
+	# Une attaque sort le Croc d'un geste vif.
+	var sheath_time := 0.06 if attack_kind >= 0 else SHEATH_TIME
+	_sheath = move_toward(_sheath, maxf(p.sheath, 0.0 if armed else 1.0), delta / sheath_time)
 	_sword_tilt = lerpf(_sword_tilt, p.sword_tilt, w)
 	var shoulder := _arm_joints[2]
 	var elbow := _arm_joints[3]

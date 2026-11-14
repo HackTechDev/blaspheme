@@ -19,6 +19,8 @@ const MAX_VOICES := 32
 var _streams: Dictionary = {}
 var _voices: Array[AudioStreamPlayer3D] = []
 var _rng := RandomNumberGenerator.new()
+## Vrai si des sons ont été coupés en pleine lecture à la fermeture.
+var _cut_at_exit := false
 
 
 func _init() -> void:
@@ -31,9 +33,12 @@ func _init() -> void:
 func _exit_tree() -> void:
 	for player in _voices:
 		if is_instance_valid(player):
-			player.stop()
-			player.stream = null
+			_cut(player)
 	_voices.clear()
+	# Un son coupé n'est libéré qu'après un court fondu du mixeur : on lui
+	# laisse le temps de finir, sinon son flux fuit à la fermeture.
+	if _cut_at_exit:
+		OS.delay_msec(60)
 
 
 ## Joue `sound` à `position` (monde). `pitch_jitter` varie la hauteur pour
@@ -54,6 +59,9 @@ func play_at(sound: StringName, position: Vector3, volume_db: float = 0.0, pitch
 	scene.add_child(player)
 	player.global_position = position
 	player.finished.connect(_on_voice_finished.bind(player))
+	# Salle libérée pendant le son (fermeture du jeu) : on coupe le son, sinon
+	# le serveur audio garde son flux.
+	player.tree_exiting.connect(_on_voice_exiting.bind(player))
 	player.play()
 	played.emit(sound, position)
 	_voices.append(player)
@@ -81,6 +89,18 @@ func play_ui(sound: StringName, volume_db: float = 0.0) -> void:
 ## Vrai si le son `sound` existe.
 func has_sound(sound: StringName) -> bool:
 	return _streams.has(sound)
+
+
+func _on_voice_exiting(player: AudioStreamPlayer3D) -> void:
+	_cut(player)
+	_voices.erase(player)
+
+
+func _cut(player: AudioStreamPlayer3D) -> void:
+	if player.playing:
+		_cut_at_exit = true
+	player.stop()
+	player.stream = null
 
 
 func _on_voice_finished(player: AudioStreamPlayer3D) -> void:
@@ -123,6 +143,55 @@ func _build_library() -> void:
 	]))
 	# Se hisser : effort et frottement.
 	_streams[&"climb"] = _wav(_noise(0.35, 0.05, 0.2, 0.12, 0.6))
+	# Combat du héros : lame qui fend l'air (plus grave et plus long pour le
+	# coup lourd), coup qui porte (chair et os), coup reçu, mort.
+	_streams[&"swing"] = _wav(_sweep_noise(0.16, 0.25, 0.85, 0.5))
+	_streams[&"swing_heavy"] = _wav(_mix([
+		_sweep_noise(0.26, 0.12, 0.7, 0.6),
+		_tone([180.0, 90.0], 0.2, 0.25, 0.01, 0.08),
+	]))
+	_streams[&"hit"] = _wav(_mix([
+		_noise(0.12, 0.001, 0.04, 0.35, 0.9),
+		_tone([140.0, 60.0], 0.12, 0.6, 0.001, 0.05),
+	]))
+	_streams[&"hurt"] = _wav(_mix([
+		_noise(0.2, 0.001, 0.06, 0.2, 0.8),
+		_tone([220.0, 110.0], 0.2, 0.4, 0.002, 0.08),
+		_tone([1900.0, 1800.0], 0.18, 0.1, 0.001, 0.05),
+	]))
+	_streams[&"death"] = _wav(_mix([
+		_noise(0.6, 0.01, 0.25, 0.1, 0.9),
+		_tone([160.0, 40.0], 0.7, 0.7, 0.01, 0.3),
+		_tone([1700.0, 1500.0], 0.5, 0.1, 0.02, 0.15),
+	]))
+	# Pénitent : chaîne traînée, chaîne qui balaie, alerte (râle), annonce de
+	# l'attaque (tintement de la boule de fer), blessure, mort.
+	_streams[&"chain_drag"] = _wav(_mix([
+		_noise(0.25, 0.02, 0.1, 0.3, 0.35),
+		_tone([2300.0, 2250.0], 0.2, 0.05, 0.005, 0.05),
+		_tone([3100.0, 3000.0], 0.15, 0.04, 0.05, 0.04),
+	]))
+	_streams[&"chain_swing"] = _wav(_mix([
+		_sweep_noise(0.35, 0.1, 0.6, 0.55),
+		_tone([2000.0, 2600.0], 0.3, 0.08, 0.01, 0.1),
+	]))
+	_streams[&"alert"] = _wav(_mix([
+		_noise(0.45, 0.08, 0.2, 0.06, 0.6),
+		_tone([110.0, 85.0], 0.45, 0.35, 0.05, 0.2),
+	]))
+	_streams[&"telegraph"] = _wav(_mix([
+		_tone([880.0, 880.0], 0.45, 0.3, 0.002, 0.18),
+		_tone([1320.0, 1310.0], 0.4, 0.15, 0.002, 0.12),
+	]))
+	_streams[&"enemy_hurt"] = _wav(_mix([
+		_noise(0.15, 0.001, 0.05, 0.25, 0.8),
+		_tone([130.0, 70.0], 0.18, 0.45, 0.002, 0.07),
+	]))
+	_streams[&"enemy_death"] = _wav(_mix([
+		_noise(0.7, 0.01, 0.3, 0.08, 0.8),
+		_tone([95.0, 40.0], 0.8, 0.6, 0.02, 0.35),
+		_tone([2200.0, 2000.0], 0.4, 0.07, 0.1, 0.12),
+	]))
 	# Interface.
 	_streams[&"select"] = _wav(_tone([1000.0, 1000.0], 0.05, 0.3, 0.003, 0.02))
 	_streams[&"denied"] = _wav(_tone([300.0, 220.0], 0.15, 0.35, 0.005, 0.05))

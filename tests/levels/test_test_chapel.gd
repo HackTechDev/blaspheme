@@ -39,9 +39,36 @@ func test_nave_can_be_crossed_on_foot() -> void:
 	get_tree().root.add_child(level)
 	level.player.controls.scripted = true
 	level.player.running = true
+	# Croc rangé : arme en main, il s'arrêterait avant la marche.
+	level.player.armed = false
 	for i in 30:
 		await get_tree().physics_frame
 	level.player.controls.move.x = 1.0
 	for i in 120:
 		await get_tree().physics_frame
 	assert_gt(level.player.global_position.x, 6.0)
+
+
+## M2 : deux Pénitents gardent la chapelle ; le héros y réapparaît.
+func test_chapel_has_penitents_and_respawn() -> void:
+	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	get_tree().root.add_child(level)
+	await get_tree().process_frame
+	var enemies := level.find_children("*", "Penitent", true, false)
+	assert_eq(enemies.size(), TestChapel.PENITENTS.size())
+	assert_eq(level.player_ref, level.player)
+	assert_almost_eq(level.spawn_point.x, level.player.global_position.x, 0.01)
+
+
+func test_player_hud_shows_health_and_fades_on_death() -> void:
+	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	get_tree().root.add_child(level)
+	await get_tree().process_frame
+	var hud := level.get_node("PlayerHud") as PlayerHud
+	assert_almost_eq(hud.health_bar.ratio, 1.0, 0.001)
+	level.player.take_hit(Hit.make(25.0, 1.0, 0.0))
+	assert_almost_eq(hud.health_bar.ratio, 0.75, 0.001)
+	assert_gt(hud.health_bar.trail, hud.health_bar.ratio, "trace claire des dégâts")
+	EventBus.player_died.emit(level.player)
+	await get_tree().create_timer(PlayerHud.FADE_TIME + 0.1).timeout
+	assert_gt(hud.fade.color.a, 0.95, "fondu au noir")

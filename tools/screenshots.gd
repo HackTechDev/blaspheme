@@ -6,7 +6,9 @@ extends Node
 ## « climb » : enjambement du sarcophage puis escalade du grand mur ; avec
 ## « light » : les trois niveaux du bouton « Lumière » ; avec « walk » :
 ## marche, Croc rangé sur le côté puis sorti ; avec « pixel » : rendu normal,
-## pixel 270 et pixel 180 (vue large, devant le grand mur, course).
+## pixel 270 et pixel 180 (vue large, devant le grand mur, course) ; avec
+## « combat » : enchaînement, attaques en l'air et vers le bas, Pénitent
+## (repérage, préparation, coup), coup reçu et mort du héros.
 
 var level: TestChapel
 var out_dir := "user://screenshots"
@@ -24,6 +26,10 @@ func _ready() -> void:
 	descend_mode = args.size() > 1 and args[1] == "descend"
 	mode = args[1] if args.size() > 1 else ""
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	# Une image de physique par image rendue : sinon, quand le rendu est lent,
+	# plusieurs images de physique passent entre deux captures (les actions
+	# rapides, comme les attaques, sautent des étapes).
+	Engine.max_physics_steps_per_frame = 1
 	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
 	add_child(level)
 	level.player.controls.scripted = true
@@ -49,6 +55,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if mode == "pixel":
 		_pixel_sequence()
+		return
+	if mode == "combat":
+		_combat_sequence()
 		return
 	var p := level.player
 	var c := p.controls
@@ -290,3 +299,67 @@ func _pixel_sequence() -> void:
 		170:
 			c.move.x = 0.0
 			p.running = false
+
+
+func _combat_sequence() -> void:
+	var p := level.player
+	var c := p.controls
+	var cam := level.camera
+	if frame == 2:
+		cam.distance = 5.0
+		cam.elevation = 0.4
+		cam.height = 1.0
+		cam.look_ahead = 0.0
+		cam.follow_rate = 30.0
+		level.set_light_level(1)
+		p.teleport(Vector3(0.0, 0.05, 0.0), 1.0)
+		cam.snap()
+		# Pénitents figés pendant les attaques du héros.
+		for enemy in get_tree().get_nodes_in_group(&"enemies"):
+			enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	if frame == 199:
+		for enemy in get_tree().get_nodes_in_group(&"enemies"):
+			enemy.process_mode = Node.PROCESS_MODE_INHERIT
+	# Enchaînement de trois coups (appuis mémorisés).
+	if frame in [20, 30, 44]:
+		c.attack = true
+	if frame in [21, 31, 45]:
+		c.attack = false
+	if frame >= 20 and frame <= 86 and frame % 2 == 0:
+		_shot("combo_%03d" % frame)
+	# Attaque en l'air, puis vers le bas.
+	if frame == 100:
+		c.jump = true
+	if frame == 112:
+		c.jump = false
+		c.attack = true
+	if frame == 113:
+		c.attack = false
+	if frame >= 112 and frame <= 128 and frame % 3 == 1:
+		_shot("air_%03d" % frame)
+	if frame == 150:
+		c.jump = true
+	if frame == 160:
+		c.jump = false
+		c.move.y = -1.0
+		c.attack = true
+	if frame == 161:
+		c.attack = false
+	if frame >= 160 and frame <= 176 and frame % 3 == 1:
+		_shot("down_%03d" % frame)
+	if frame == 178:
+		c.move.y = 0.0
+	# Le Pénitent repère le héros, approche et frappe.
+	if frame == 200:
+		p.teleport(Vector3(2.6, 0.05, 0.0), 1.0)
+		cam.distance = 6.5
+		cam.snap()
+	if frame >= 206 and frame <= 340 and frame % 6 == 0:
+		_shot("penitent_%03d" % frame)
+	# Coup fatal : effondrement puis fondu.
+	if frame == 342:
+		p.health.health = 1.0
+	if frame >= 344 and frame <= 520 and frame % 8 == 0:
+		_shot("death_%03d" % frame)
+	if frame == 524:
+		get_tree().quit()

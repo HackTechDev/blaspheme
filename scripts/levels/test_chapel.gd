@@ -1,6 +1,7 @@
 class_name TestChapel
 extends Room
-## Salle d'essai des déplacements (M0-M1) : une chapelle en ruine.
+## Salle d'essai des déplacements et du combat (M0-M2) : une chapelle en
+## ruine, gardée par deux Pénitents enchaînés (nef et crypte).
 ##
 ## De gauche à droite : plateforme traversante au-dessus du départ (saut +
 ## accroche), marche et sarcophage à enjamber (haut), grand mur à escalader
@@ -39,6 +40,11 @@ const COLUMN_Z := -3.5
 const CANDLE_LIGHT := Color(1.0, 0.55, 0.22)
 const MOON_LIGHT := Color(0.55, 0.65, 0.95)
 const ENVERS_LIGHT := Color(0.45, 0.75, 1.0)
+const PENITENT := preload("res://scenes/enemies/penitent.tscn")
+## Éclairage au lancement (0 normal à 2 maximal, voir `Room.LIGHT_LEVEL_NAMES`).
+@export var start_light_level: int = 2
+## Pénitents : position (pieds) et sens du regard.
+const PENITENTS: Array[Vector3] = [Vector3(5.5, 0.0, 0.0), Vector3(41.0, -5.0, 0.0)]
 
 var _reliquary: Node3D
 
@@ -60,6 +66,10 @@ func _ready() -> void:
 	_build_hanging_chains()
 	_build_reliquary_altar()
 	finish_chains()
+	for at in PENITENTS:
+		add_enemy(PENITENT, at, -1.0)
+	register_player(player)
+	set_light_level(start_light_level)
 	camera.bounds = bounds
 	camera.snap()
 

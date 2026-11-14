@@ -14,6 +14,8 @@ var dodge := false
 var run_toggle := false
 ## Bascule le Croc en main / porté sur le côté (A en AZERTY).
 var weapon_toggle := false
+## Attaque au Croc (J, X à la manette) ; avec bas en l'air : attaque vers le bas.
+var attack := false
 ## Vrai quand les champs sont écrits par un script (tests) : `Input` est ignoré.
 var scripted := false
 
@@ -26,6 +28,7 @@ func read_input() -> void:
 	dodge = Input.is_action_pressed(&"dodge")
 	run_toggle = Input.is_action_pressed(&"toggle_run")
 	weapon_toggle = Input.is_action_pressed(&"toggle_weapon")
+	attack = Input.is_action_pressed(&"attack")
 
 
 func release_all() -> void:
@@ -34,3 +37,4 @@ func release_all() -> void:
 	dodge = false
 	run_toggle = false
 	weapon_toggle = false
+	attack = false

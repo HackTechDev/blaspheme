@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## M2 – Combat de base (2026-11-14)
+
+- Attaque au Croc (J, X à la manette) : enchaînement de trois coups au sol (taille, revers, coup lourd par-dessus la tête), appui mémorisé pour enchaîner, roulade possible pendant le retour ; attaque en l'air (une par saut) ; attaque vers le bas (bas + attaque en l'air) qui fait rebondir sur l'ennemi. Le Croc sort tout seul en attaquant (sauf mur trop proche).
+- Vie du héros (100) : recul et invulnérabilité d'une seconde (clignotement) après un coup ; la roulade évite les coups. Mort : effondrement, fondu au noir, réapparition au départ de la salle en pleine santé, ennemis remis en place.
+- Premier ennemi, le Pénitent enchaîné (modèle original : sac de toile cousu sur la tête, collier de fer, fléau à chaîne et boule hérissée) : patrouille, repérage, poursuite, préparation annoncée (pose puis éclat de la boule), coup balayé au ras du sol, retour vulnérable ; encaisse les coups légers pendant son attaque, un coup lourd l'interrompt. Deux Pénitents dans la chapelle.
+- La chapelle démarre en rendu pixel 540 et en lumière maximale (`PixelRenderer.start_mode`, `TestChapel.start_light_level`).
+- Boulet du Pénitent lisible en pixel-art : fer mat à facettes (plus de reflet en dégradé), huit pointes dans le plan vu de profil, éclat d'annonce modéré (sous le seuil du halo) porté surtout par la lumière orangée.
+- Croc en main, le héros s'arrête à 1,1 m d'un mur (en marchant, en courant, en sautant ou dans l'élan d'une attaque) : la lame ne traverse plus le mur. Il faut maintenant 1,1 m libre (au lieu de 1 m) pour sortir le Croc ; arrêté par sa lame, on peut le ranger puis le ressortir.
+- Bouton de mise au point « Recommencer » : recharge la salle pour refaire un essai.
+- Barre de vie avec trace des dégâts, tremblement de caméra quand un coup porte, sons provisoires de combat.
+- Correction : un son coupé en pleine lecture à la fermeture du jeu (chaîne traînée par un Pénitent) faisait fuir son flux audio ; le mixeur a maintenant le temps de le libérer.
+- 29 tests (116 en tout), dont un combat complet joué ; mode « combat » de l'outil de captures, qui ne fait plus qu'une image de physique par image rendue.
+
 ## Essai de rendu pixel-art (2026-11-14)
 
 - Bouton « Rendu » : normal, puis pixel 540, 360, 270, 180, 135 ou 90 (hauteur de l'image en pixels : plus elle est petite, plus les pixels sont gros). La scène 3D est rendue en petit et agrandie sans lissage ; palette gothique de 39 couleurs avec léger tramage ; contour sombre d'un pixel autour du héros ; poses du héros à 12 images par seconde.

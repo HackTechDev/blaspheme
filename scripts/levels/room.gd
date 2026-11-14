@@ -6,6 +6,10 @@ extends Node3D
 ## Les blocs ont une profondeur visuelle (de z = -`BACK_DEPTH` à
 ## z = `FRONT_DEPTH`) ; seule la tranche z = 0 compte pour le jeu. Les chaînes
 ## du décor sont regroupées dans un seul `MultiMeshInstance3D`.
+##
+## La salle gère aussi la réapparition du héros (`register_player`) : à sa
+## mort, effondrement, fondu au noir, retour au point de départ en pleine
+## santé, et les ennemis de la salle reviennent à leur place.
 
 const BACK_DEPTH := 3.0
 const FRONT_DEPTH := 1.5
@@ -20,6 +24,17 @@ static var _stone: StandardMaterial3D
 static var _wood: StandardMaterial3D
 static var _iron: StandardMaterial3D
 
+## Fondu au noir avant la réapparition (après `PlayerStats.death_time`).
+const RESPAWN_FADE := 0.5
+
+## Point et sens de réapparition du héros.
+var spawn_point := Vector3.ZERO
+var spawn_facing := 1.0
+var player_ref: Player
+## Temps depuis la mort du héros (négatif hors réapparition).
+var _respawn_t := -1.0
+var _faded := false
+
 var _chain_links: Array[Transform3D] = []
 var _flicker: Array[OmniLight3D] = []
 var _flicker_base: Array[float] = []
@@ -31,6 +46,56 @@ func _process(delta: float) -> void:
 	for i in _flicker.size():
 		var t := _time * 9.0 + float(i) * 1.7
 		_flicker[i].light_energy = _flicker_base[i] * (0.86 + 0.08 * sin(t) + 0.06 * sin(t * 2.3 + 0.5))
+
+
+# --- Héros et ennemis ------------------------------------------------------
+
+## Le héros de la salle : sa position actuelle devient le point de
+## réapparition.
+func register_player(p: Player) -> void:
+	player_ref = p
+	spawn_point = p.global_position
+	spawn_facing = p.facing
+	if not p.died.is_connected(_on_player_died):
+		p.died.connect(_on_player_died)
+
+
+## Place un ennemi (scène) à `at`, tourné vers `facing`.
+func add_enemy(scene: PackedScene, at: Vector3, facing: float = -1.0) -> Node3D:
+	var enemy := scene.instantiate() as Node3D
+	enemy.set(&"facing", facing)
+	enemy.position = at
+	add_child(enemy)
+	return enemy
+
+
+func _on_player_died() -> void:
+	_respawn_t = 0.0
+	_faded = false
+
+
+func _physics_process(delta: float) -> void:
+	if _respawn_t < 0.0 or player_ref == null:
+		return
+	_respawn_t += delta
+	if not _faded and _respawn_t >= player_ref.stats.death_time:
+		_faded = true
+		EventBus.player_died.emit(player_ref)
+	elif _faded and _respawn_t >= player_ref.stats.death_time + RESPAWN_FADE:
+		_respawn_t = -1.0
+		respawn_player()
+
+
+## Réapparition : ennemis remis en place, héros au point de départ.
+func respawn_player() -> void:
+	for enemy in get_tree().get_nodes_in_group(&"enemies"):
+		if is_ancestor_of(enemy) and enemy.has_method(&"reset"):
+			enemy.call(&"reset")
+	player_ref.respawn(spawn_point, spawn_facing)
+	var cam := get_node_or_null(^"SideCamera") as SideCamera
+	if cam != null:
+		cam.snap()
+	EventBus.player_respawned.emit(player_ref)
 
 
 # --- Éclairage de mise au point --------------------------------------------
