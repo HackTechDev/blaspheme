@@ -22,20 +22,21 @@ godot --headless --path . --script res://tools/make_enemy_data.gd   # réécrit 
 | Action | Clavier (AZERTY) | Manette |
 |---|---|---|
 | Marcher | Q / D, ← / → | Stick gauche, croix |
+| Aller vers le fond / vers l'avant (profondeur, comme dans *Golden Axe*) | ↑ / ↓ | Stick gauche, croix (haut / bas) |
 | Basculer marche / course | C | Clic stick gauche |
-| Attaquer au Croc (enchaînement de 3 coups ; en l'air : attaque en l'air, avec bas : vers le bas) ; le Croc sort tout seul | J | X |
+| Attaquer au Croc (enchaînement de 3 coups ; en l'air : attaque en l'air, avec X : vers le bas) ; le Croc sort tout seul | J | X |
 | Parer (fenêtre de 0,2 s ; attaques à l'annonce orangée seulement, de face) ; le Croc sort tout seul | I | RB |
 | Contre (attaquer juste après une parade réussie) ; exécution (attaquer devant un ennemi à genoux) | J | X |
 | Psaume du Glas : onde autour du héros (coûte la moitié de l'Extase) | O | LB |
 | Croc en main / porté sur le côté (sur le côté pour enjamber et escalader ; en main, le héros s'arrête à 1,1 m d'un mur ; pas de sortie plus près) | A | Y |
 | Sauter (petit bond, tenir = un peu plus haut) | Espace, K | A |
 | Roulade (esquive) | Maj gauche, L | B |
-| Enjamber un obstacle à mi-hauteur (devant lui, Croc sur le côté) | Z, ↑ | Haut |
-| Escalader un grand mur (devant lui, Croc sur le côté) / se hisser sur un rebord | Z, ↑ (ou saut, suspendu) | Haut |
-| Redescendre le long du mur (agrippé ou suspendu) | S, ↓ | Bas |
+| Enjamber un obstacle à mi-hauteur (devant lui, Croc sur le côté) | S | Stick droit haut |
+| Escalader un grand mur (devant lui, Croc sur le côté) / se hisser sur un rebord | S (ou saut, suspendu) | Stick droit haut |
+| Redescendre le long du mur (agrippé ou suspendu) | X | Stick droit bas |
 | Lâcher le mur | Espace | A |
-| Se laisser pendre au bord d'un mur (debout au bord) | S, ↓ | Bas |
-| Traverser une plateforme vers le bas | S + Espace | Bas + A |
+| Se laisser pendre au bord d'un mur (debout au bord) | X | Stick droit bas |
+| Traverser une plateforme vers le bas | X + Espace | Stick droit bas + A |
 | Quitter (avec confirmation) | Échap, bouton « Quitter » | Select |
 
 Combat : la barre de vie est en haut à gauche, la jauge d'Extase dessous (elle se remplit en frappant, en parant et en exécutant ; le trait marque le coût du Psaume). Les ennemis annoncent leurs attaques : éclat **orangé**, on peut parer ; éclat **rouge**, il faut esquiver (roulade, ou sortir de la zone). Une parade déséquilibre l'ennemi ; un contre l'étourdit (à genoux, losanges pâles au-dessus de la tête) ; on peut alors l'exécuter.
@@ -48,7 +49,7 @@ Combat : la barre de vie est en haut à gauche, la jauge d'Extase dessous (elle 
 
 Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; la salle démarre en rendu pixel 540 et en lumière maximale ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale) ; le bouton « Recommencer » recharge la salle (héros, ennemis et réglages remis à zéro) ; le bouton « Rendu » essaie un rendu pixel-art (normal, puis pixel 540, 360, 270, 180, 135 et 90 : hauteur de l'image en pixels, plus elle est petite plus les pixels sont gros).
 
-Les touches sont définies par position physique : sur un clavier QWERTY, ZQSD devient WASD.
+Les touches sont définies par position physique : sur un clavier QWERTY, Q, A et Z deviennent A, Q et W (S et X ne changent pas).
 
 ## Tests
 

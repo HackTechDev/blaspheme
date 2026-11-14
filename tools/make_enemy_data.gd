@@ -70,6 +70,7 @@ func _hierophant() -> EnemyStats:
 	var backhand := EnemyAttack.make(0.0, 1.6, 0.5, 0.25, 0.15, 0.6, 0.8, 10.0, 0.5).with_zone(0.0, 1.5, 0.4, 1.9)
 	backhand.knockback = 7.0
 	var chains := EnemyAttack.make(1.8, 9.0, 1.1, 0.55, 0.35, 1.0, 1.6, 18.0, 0.0, false).with_zone(-0.6, 0.6, 0.0, 2.4)
+	chains.depth = 0.45
 	chains.at_target = true
 	s.attacks = [backhand, chains]
 	return s

@@ -3,9 +3,10 @@ extends Node3D
 ## Salle du monde : construction de la géométrie de jeu (blocs pleins,
 ## plateformes traversantes) et du décor à partir de rectangles du plan XY.
 ##
-## Les blocs ont une profondeur visuelle (de z = -`BACK_DEPTH` à
-## z = `FRONT_DEPTH`) ; seule la tranche z = 0 compte pour le jeu. Les chaînes
-## du décor sont regroupées dans un seul `MultiMeshInstance3D`.
+## Les blocs et les plateformes vont de z = -`BACK_DEPTH` (fond) à
+## z = `FRONT_DEPTH` (vers la caméra) ; le héros et les ennemis se déplacent
+## en profondeur entre `depth_min` et `depth_max`. Les chaînes du décor sont
+## regroupées dans un seul `MultiMeshInstance3D`.
 ##
 ## La salle gère aussi la réapparition du héros (`register_player`) : à sa
 ## mort, effondrement, fondu au noir, retour au point de départ en pleine
@@ -13,12 +14,18 @@ extends Node3D
 
 const BACK_DEPTH := 3.0
 const FRONT_DEPTH := 1.5
-const PLATFORM_DEPTH := 1.2
+## Plateformes : presque toute la profondeur praticable (et un peu plus,
+## pour qu'on n'en tombe pas au bord).
+const PLATFORM_BACK := 2.8
+const PLATFORM_FRONT := 1.4
 ## Pas entre deux maillons de chaîne (m).
 const LINK_STEP := 0.085
 
 ## Limites de la salle pour la caméra (plan z = 0).
 @export var bounds: Rect2 = Rect2(-10.0, -2.0, 40.0, 16.0)
+## Profondeur praticable (z, m) : du fond à l'avant.
+@export var depth_min: float = -2.5
+@export var depth_max: float = 1.2
 
 static var _stone: StandardMaterial3D
 static var _wood: StandardMaterial3D
@@ -54,6 +61,8 @@ func _process(delta: float) -> void:
 ## réapparition.
 func register_player(p: Player) -> void:
 	player_ref = p
+	p.depth_min = depth_min
+	p.depth_max = depth_max
 	spawn_point = p.global_position
 	spawn_facing = p.facing
 	if not p.died.is_connected(_on_player_died):
@@ -154,13 +163,13 @@ func add_block(rect: Rect2, material: Material = null, back: float = BACK_DEPTH,
 ## cerclée de fer, suspendue au plafond par deux chaînes si `hang_to` est
 ## au-dessus.
 func add_platform(rect: Rect2, hang_to: float = NAN) -> StaticBody3D:
-	var half := PLATFORM_DEPTH * 0.5
-	var body := _static_body(rect, half, half, 2)
-	_add_visual(body, Vector3(rect.size.x, rect.size.y, PLATFORM_DEPTH), wood_material())
+	var depth := PLATFORM_BACK + PLATFORM_FRONT
+	var body := _static_body(rect, PLATFORM_BACK, PLATFORM_FRONT, 2)
+	_add_visual(body, Vector3(rect.size.x, rect.size.y, depth), wood_material())
 	for x: float in [-0.5 * rect.size.x + 0.15, 0.5 * rect.size.x - 0.15]:
 		var band := MeshInstance3D.new()
 		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.08, rect.size.y + 0.02, PLATFORM_DEPTH + 0.02)
+		mesh.size = Vector3(0.08, rect.size.y + 0.02, depth + 0.02)
 		band.mesh = mesh
 		band.material_override = iron_material()
 		band.position = Vector3(x, 0.0, 0.0)
@@ -169,7 +178,7 @@ func add_platform(rect: Rect2, hang_to: float = NAN) -> StaticBody3D:
 	if not is_nan(hang_to):
 		var top := rect.end.y
 		for x: float in [rect.position.x + 0.2, rect.end.x - 0.2]:
-			add_chain(Vector3(x, top, -half + 0.1), Vector3(x, hang_to, -half + 0.1))
+			add_chain(Vector3(x, top, -PLATFORM_BACK + 0.1), Vector3(x, hang_to, -PLATFORM_BACK + 0.1))
 	return body
 
 

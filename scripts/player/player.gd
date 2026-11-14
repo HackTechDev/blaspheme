@@ -2,8 +2,11 @@ class_name Player
 extends CharacterBody3D
 ## Le Captif : contrôleur de plateforme en 2.5D.
 ##
-## Le héros se déplace sur le plan XY (z = 0) ; son modèle 3D pivote pour
-## faire face à sa direction. Les intentions viennent de `controls` (joueur ou
+## Le héros se déplace de côté (X), en hauteur (Y) et en profondeur (Z,
+## flèches haut et bas, dans les limites `depth_min` / `depth_max`) ; il
+## regarde toujours de côté, son modèle 3D pivote pour faire face à sa
+## direction. Les escalades, rebords et enjambements se font à la profondeur
+## où il se trouve. Les intentions viennent de `controls` (joueur ou
 ## tests), les réglages de `stats`. Origine aux pieds.
 
 signal jumped
@@ -94,6 +97,10 @@ const DEADZONE := 0.2
 @export var stats: PlayerStats
 
 var controls := PlayerControls.new()
+## Profondeur praticable (z, m) : du fond (négatif) à l'avant (vers la
+## caméra) ; la salle la règle (`Room.depth_min`, `Room.depth_max`).
+var depth_min: float = -2.5
+var depth_max: float = 1.2
 var state: State = State.AIR
 ## 1 vers la droite (+X), -1 vers la gauche.
 var facing: float = 1.0
@@ -241,6 +248,9 @@ func _physics_process(delta: float) -> void:
 	_combo_timer = maxf(_combo_timer - delta, 0.0)
 	_invuln_t = maxf(_invuln_t - delta, 0.0)
 	_counter_t = maxf(_counter_t - delta, 0.0)
+	# Déplacement en profondeur seulement en marchant, courant ou sautant.
+	if state != State.GROUND and state != State.AIR:
+		velocity.z = 0.0
 
 	if state == State.GROUND and parry_pressed:
 		_try_parry()
@@ -275,9 +285,7 @@ func _physics_process(delta: float) -> void:
 			_update_roll(delta)
 		State.RECOVER:
 			_update_recover(delta)
-	velocity.z = 0.0
-	if absf(position.z) > 0.0001:
-		position.z = 0.0
+	_clamp_depth()
 	_update_model(delta)
 
 
@@ -328,6 +336,14 @@ func _block_weapon_at_walls(delta: float) -> void:
 		return
 	var allowed := maxf(wall - WEAPON_CLEARANCE, 0.0) / delta
 	velocity.x = facing * minf(absf(velocity.x), allowed)
+
+
+## Garde le héros dans la profondeur praticable de la salle.
+func _clamp_depth() -> void:
+	var z := clampf(position.z, depth_min, depth_max)
+	if z != position.z:
+		position.z = z
+		velocity.z = 0.0
 
 
 ## Vitesse au sol de l'allure choisie.
@@ -385,7 +401,7 @@ func is_grounded() -> bool:
 
 ## Place le héros (réapparition, tests) en remettant son état à zéro.
 func teleport(at: Vector3, face: float = 1.0) -> void:
-	global_position = Vector3(at.x, at.y, 0.0)
+	global_position = Vector3(at.x, at.y, clampf(at.z, depth_min, depth_max))
 	velocity = Vector3.ZERO
 	facing = signf(face) if face != 0.0 else 1.0
 	_snap_turn()
@@ -427,6 +443,12 @@ func _update_move(delta: float, dodge_pressed: bool, down_pressed: bool) -> void
 	else:
 		accel = stats.air_accel if target != 0.0 else stats.air_decel
 	velocity.x = move_toward(velocity.x, target, accel * delta)
+	# Profondeur (flèches haut et bas, comme dans un beat'em all) : plus lent
+	# que de côté ; ne change pas le sens du regard.
+	var input_z := controls.depth if absf(controls.depth) > DEADZONE else 0.0
+	var target_z := input_z * move_speed() * stats.depth_speed_ratio
+	var accel_z := stats.ground_accel if on_floor else stats.air_accel
+	velocity.z = move_toward(velocity.z, target_z, accel_z * delta)
 
 	# Haut devant un obstacle : l'enjamber s'il arrive à mi-hauteur, sinon
 	# escalader le mur (aussi en l'air, en sautant contre le mur). Il faut les
@@ -556,7 +578,7 @@ func _try_grab_ledge() -> void:
 	_ledge_wall = ledge.wall_x
 	velocity = Vector3.ZERO
 	_jumping = false
-	global_position = Vector3(_ledge_wall - facing * (RADIUS + 0.02), _ledge_top - HANG_HEIGHT, 0.0)
+	global_position = Vector3(_ledge_wall - facing * (RADIUS + 0.02), _ledge_top - HANG_HEIGHT, global_position.z)
 	_snap_turn()
 	reset_physics_interpolation()
 	ledge_grabbed.emit()
@@ -572,21 +594,21 @@ func find_ledge(dir: float) -> Dictionary:
 	var feet := global_position
 	var probe_x := feet.x + dir * (RADIUS + 0.25)
 	var mask := MASK_WORLD | MASK_PLATFORMS
-	var down := PhysicsRayQueryParameters3D.create(Vector3(probe_x, feet.y + LEDGE_MAX + 0.3, 0.0), Vector3(probe_x, feet.y + LEDGE_MIN, 0.0), mask, [get_rid()])
+	var down := PhysicsRayQueryParameters3D.create(Vector3(probe_x, feet.y + LEDGE_MAX + 0.3, global_position.z), Vector3(probe_x, feet.y + LEDGE_MIN, global_position.z), mask, [get_rid()])
 	var top_hit := space.intersect_ray(down)
 	if top_hit.is_empty() or top_hit.normal.y < 0.9:
 		return {}
 	var top: float = top_hit.position.y
 	if top > feet.y + LEDGE_MAX:
 		return {}
-	var side := PhysicsRayQueryParameters3D.create(Vector3(feet.x, top - 0.08, 0.0), Vector3(feet.x + dir * (RADIUS + 0.45), top - 0.08, 0.0), mask, [get_rid()])
+	var side := PhysicsRayQueryParameters3D.create(Vector3(feet.x, top - 0.08, global_position.z), Vector3(feet.x + dir * (RADIUS + 0.45), top - 0.08, global_position.z), mask, [get_rid()])
 	var wall_hit := space.intersect_ray(side)
 	if wall_hit.is_empty() or absf(wall_hit.normal.x) < 0.9:
 		return {}
 	var wall_x: float = wall_hit.position.x
-	if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.15), top + 0.03, 0.0)):
+	if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.15), top + 0.03, global_position.z)):
 		return {}
-	if _overlaps(MASK_WORLD, Vector3(wall_x - dir * (RADIUS + 0.02), top - HANG_HEIGHT, 0.0)):
+	if _overlaps(MASK_WORLD, Vector3(wall_x - dir * (RADIUS + 0.02), top - HANG_HEIGHT, global_position.z)):
 		return {}
 	return {"top": top, "wall_x": wall_x}
 
@@ -612,7 +634,7 @@ func find_ledge_below() -> Dictionary:
 		var top := NAN
 		while k <= EDGE_REACH:
 			var at := feet.x + dir * k
-			var probe := PhysicsRayQueryParameters3D.create(Vector3(at, feet.y + 0.1, 0.0), Vector3(at, feet.y - 0.3, 0.0), mask, [get_rid()])
+			var probe := PhysicsRayQueryParameters3D.create(Vector3(at, feet.y + 0.1, global_position.z), Vector3(at, feet.y - 0.3, global_position.z), mask, [get_rid()])
 			var hit := space.intersect_ray(probe)
 			if hit.is_empty():
 				break
@@ -621,12 +643,12 @@ func find_ledge_below() -> Dictionary:
 		if k > EDGE_REACH or is_nan(top):
 			continue
 		# Face verticale du bord, cherchée depuis le vide.
-		var face := PhysicsRayQueryParameters3D.create(Vector3(feet.x + dir * (k + 0.4), top - 0.08, 0.0), Vector3(feet.x, top - 0.08, 0.0), mask, [get_rid()])
+		var face := PhysicsRayQueryParameters3D.create(Vector3(feet.x + dir * (k + 0.4), top - 0.08, global_position.z), Vector3(feet.x, top - 0.08, global_position.z), mask, [get_rid()])
 		var wall_hit := space.intersect_ray(face)
 		if wall_hit.is_empty() or wall_hit.normal.x * dir < 0.9:
 			continue
 		var wall_x: float = wall_hit.position.x
-		if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.02), top - HANG_HEIGHT, 0.0)):
+		if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.02), top - HANG_HEIGHT, global_position.z)):
 			continue
 		return {"top": top, "wall_x": wall_x, "dir": dir}
 	return {}
@@ -643,7 +665,7 @@ func _start_climb_down(ledge: Dictionary) -> void:
 	_ledge_wall = ledge.wall_x
 	facing = -dir
 	_climb_stand = global_position
-	_climb_from = Vector3(_ledge_wall + dir * (RADIUS + 0.02), _ledge_top - HANG_HEIGHT, 0.0)
+	_climb_from = Vector3(_ledge_wall + dir * (RADIUS + 0.02), _ledge_top - HANG_HEIGHT, global_position.z)
 	velocity = Vector3.ZERO
 	_jumping = false
 	Sfx.play_at(&"climb", global_position, -10.0)
@@ -671,7 +693,7 @@ func _start_mantle() -> void:
 	_climb_t = 0.0
 	_climb_down = false
 	_climb_from = global_position
-	_climb_stand = Vector3(_ledge_wall + facing * (RADIUS + 0.15), _ledge_top, 0.0)
+	_climb_stand = Vector3(_ledge_wall + facing * (RADIUS + 0.15), _ledge_top, global_position.z)
 	_jump_buffer = 0.0
 	Sfx.play_at(&"climb", global_position + Vector3.UP * HANG_HEIGHT, -8.0)
 
@@ -685,7 +707,7 @@ func _start_mantle() -> void:
 func find_obstacle(dir: float) -> Dictionary:
 	var space := get_world_3d().direct_space_state
 	var feet := global_position
-	var face := PhysicsRayQueryParameters3D.create(Vector3(feet.x, feet.y + 0.2, 0.0), Vector3(feet.x + dir * (RADIUS + OBSTACLE_REACH), feet.y + 0.2, 0.0), MASK_WORLD, [get_rid()])
+	var face := PhysicsRayQueryParameters3D.create(Vector3(feet.x, feet.y + 0.2, global_position.z), Vector3(feet.x + dir * (RADIUS + OBSTACLE_REACH), feet.y + 0.2, global_position.z), MASK_WORLD, [get_rid()])
 	var face_hit := space.intersect_ray(face)
 	if face_hit.is_empty() or face_hit.normal.x * dir > -0.9:
 		return {}
@@ -693,14 +715,14 @@ func find_obstacle(dir: float) -> Dictionary:
 	# Rayon vers le bas lancé au-dessus de la hauteur maximale : s'il part de
 	# l'intérieur d'un obstacle plus haut, il ne touche rien.
 	var probe_x := wall_x + dir * 0.12
-	var down := PhysicsRayQueryParameters3D.create(Vector3(probe_x, feet.y + stats.vault_max_height + 0.05, 0.0), Vector3(probe_x, feet.y + 0.05, 0.0), MASK_WORLD | MASK_PLATFORMS, [get_rid()])
+	var down := PhysicsRayQueryParameters3D.create(Vector3(probe_x, feet.y + stats.vault_max_height + 0.05, global_position.z), Vector3(probe_x, feet.y + 0.05, global_position.z), MASK_WORLD | MASK_PLATFORMS, [get_rid()])
 	var top_hit := space.intersect_ray(down)
 	if top_hit.is_empty() or top_hit.normal.y < 0.9:
 		return {}
 	var top: float = top_hit.position.y
 	if top - feet.y < stats.vault_min_height:
 		return {}
-	if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.15), top + 0.03, 0.0)):
+	if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.15), top + 0.03, global_position.z)):
 		return {}
 	return {"top": top, "wall_x": wall_x}
 
@@ -712,20 +734,20 @@ func find_obstacle(dir: float) -> Dictionary:
 func find_wall(dir: float) -> Dictionary:
 	var space := get_world_3d().direct_space_state
 	var feet := global_position
-	var face := PhysicsRayQueryParameters3D.create(Vector3(feet.x, feet.y + 1.0, 0.0), Vector3(feet.x + dir * (RADIUS + OBSTACLE_REACH), feet.y + 1.0, 0.0), MASK_WORLD, [get_rid()])
+	var face := PhysicsRayQueryParameters3D.create(Vector3(feet.x, feet.y + 1.0, global_position.z), Vector3(feet.x + dir * (RADIUS + OBSTACLE_REACH), feet.y + 1.0, global_position.z), MASK_WORLD, [get_rid()])
 	var face_hit := space.intersect_ray(face)
 	if face_hit.is_empty() or face_hit.normal.x * dir > -0.9:
 		return {}
 	var wall_x: float = face_hit.position.x
 	var probe_x := wall_x + dir * 0.15
-	var down := PhysicsRayQueryParameters3D.create(Vector3(probe_x, feet.y + stats.wall_climb_max_height + 0.3, 0.0), Vector3(probe_x, feet.y + 1.0, 0.0), MASK_WORLD, [get_rid()])
+	var down := PhysicsRayQueryParameters3D.create(Vector3(probe_x, feet.y + stats.wall_climb_max_height + 0.3, global_position.z), Vector3(probe_x, feet.y + 1.0, global_position.z), MASK_WORLD, [get_rid()])
 	var top_hit := space.intersect_ray(down)
 	if top_hit.is_empty() or top_hit.normal.y < 0.9:
 		return {}
 	var top: float = top_hit.position.y
 	if top - feet.y > stats.wall_climb_max_height:
 		return {}
-	if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.15), top + 0.03, 0.0)):
+	if _overlaps(MASK_WORLD, Vector3(wall_x + dir * (RADIUS + 0.15), top + 0.03, global_position.z)):
 		return {}
 	return {"top": top, "wall_x": wall_x}
 
@@ -737,7 +759,7 @@ func _start_vault(obstacle: Dictionary) -> void:
 	state = State.VAULT
 	_vault_t = 0.0
 	_vault_from = global_position
-	_vault_to = Vector3(obstacle.wall_x + facing * (RADIUS + 0.15), obstacle.top, 0.0)
+	_vault_to = Vector3(obstacle.wall_x + facing * (RADIUS + 0.15), obstacle.top, global_position.z)
 	var height := _vault_to.y - _vault_from.y
 	_vault_time = stats.vault_time * lerpf(0.6, 1.0, clampf(height / VAULT_REFERENCE, 0.0, 1.25))
 	velocity = Vector3.ZERO
@@ -751,7 +773,7 @@ func _update_vault(delta: float) -> void:
 	var t := minf(_vault_t, 1.0)
 	var forward := CaptiveModel._pairs(VAULT_FORWARD, t)
 	var up := CaptiveModel._pairs(VAULT_HEIGHT, t)
-	global_position = Vector3(lerpf(_vault_from.x, _vault_to.x, forward), lerpf(_vault_from.y, _vault_to.y, up), 0.0)
+	global_position = Vector3(lerpf(_vault_from.x, _vault_to.x, forward), lerpf(_vault_from.y, _vault_to.y, up), global_position.z)
 	velocity = Vector3.ZERO
 	if _vault_t >= 1.0:
 		state = State.GROUND
@@ -769,7 +791,7 @@ func _start_wall(wall: Dictionary) -> void:
 	velocity = Vector3.ZERO
 	_jumping = false
 	_wall_travel = 0.0
-	global_position = Vector3(_ledge_wall - facing * (RADIUS + 0.02), global_position.y, 0.0)
+	global_position = Vector3(_ledge_wall - facing * (RADIUS + 0.02), global_position.y, global_position.z)
 	reset_physics_interpolation()
 	wall_climb_started.emit()
 	Sfx.play_at(&"grab", global_position + Vector3.UP * 1.6, -10.0)
@@ -817,7 +839,7 @@ func _update_wall(delta: float, jump_pressed: bool) -> void:
 ## les pieds pour descendre), au lieu du vide sous une plateforme.
 func _wall_below() -> bool:
 	var feet := global_position
-	var query := PhysicsRayQueryParameters3D.create(Vector3(feet.x, feet.y + 0.9, 0.0), Vector3(feet.x + facing * (RADIUS + 0.2), feet.y + 0.9, 0.0), MASK_WORLD, [get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(Vector3(feet.x, feet.y + 0.9, global_position.z), Vector3(feet.x + facing * (RADIUS + 0.2), feet.y + 0.9, global_position.z), MASK_WORLD, [get_rid()])
 	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
@@ -829,7 +851,7 @@ func _update_climb(delta: float) -> void:
 	var t := _climb_progress()
 	var rise := smoothstep(0.0, 0.62, t)
 	var forward := smoothstep(0.45, 1.0, t)
-	global_position = Vector3(lerpf(_climb_from.x, _climb_stand.x, forward), lerpf(_climb_from.y, _climb_stand.y, rise), 0.0)
+	global_position = Vector3(lerpf(_climb_from.x, _climb_stand.x, forward), lerpf(_climb_from.y, _climb_stand.y, rise), global_position.z)
 	velocity = Vector3.ZERO
 	if _climb_t >= 1.0 and _climb_down:
 		_climb_down = false
@@ -983,7 +1005,7 @@ func _strike() -> void:
 	var a := _attack
 	var near := minf(a.reach_min, a.reach_max)
 	var center := global_position + Vector3(facing * (a.reach_min + a.reach_max) * 0.5, (a.low + a.high) * 0.5, 0.0)
-	var half := Vector3((a.reach_max - near) * 0.5, (a.high - a.low) * 0.5, 0.6)
+	var half := Vector3((a.reach_max - near) * 0.5, (a.high - a.low) * 0.5, a.depth)
 	var landed := false
 	for target in Hit.query_targets(get_world_3d().direct_space_state, center, half, MASK_ENEMIES, [get_rid()]):
 		if _attack_hits.has(target):
@@ -1160,7 +1182,7 @@ func _start_counter() -> void:
 func find_execution_target() -> Enemy:
 	var reach := stats.execution_reach
 	var center := global_position + Vector3(facing * reach * 0.5, 1.0, 0.0)
-	for body in Hit.query_targets(get_world_3d().direct_space_state, center, Vector3(reach * 0.5 + 0.3, 1.0, 0.6), MASK_ENEMIES, [get_rid()]):
+	for body in Hit.query_targets(get_world_3d().direct_space_state, center, Vector3(reach * 0.5 + 0.3, 1.0, 0.15), MASK_ENEMIES, [get_rid()]):
 		var enemy := body as Enemy
 		if enemy != null and enemy.can_be_executed():
 			return enemy
@@ -1333,7 +1355,7 @@ func _update_model(delta: float) -> void:
 	var forward_x := sin(_turn * PI / 2.0)
 	_model.turn_rate = _turn_vel * PI / 2.0
 	_model.drive = clampf(_accel_x * forward_x / stats.ground_accel, -1.0, 1.0) if state == State.GROUND else 0.0
-	_model.move_ratio = clampf(absf(velocity.x) / stats.run_speed, 0.0, 1.0) if state == State.GROUND else 0.0
+	_model.move_ratio = clampf(Vector2(velocity.x, velocity.z).length() / stats.run_speed, 0.0, 1.0) if state == State.GROUND else 0.0
 	_model.armed = armed
 	_model.attack_kind = ATTACK_PARRY if state == State.PARRY else attack_kind()
 	_model.attack_phase = _parry_phase() if state == State.PARRY else _attack_phase()

@@ -9,6 +9,10 @@ extends CharacterBody3D
 ## est déséquilibré ; un contre l'étourdit (à genoux) : le héros peut alors
 ## l'exécuter. Le héros le traverse (pas de collision entre eux).
 ##
+## Profondeur : en poursuite, il se met sur la même ligne que le héros
+## (écart de profondeur sous `LANE`) avant d'attaquer ; ses coups ne portent
+## que sur cette ligne (se décaler en profondeur pendant son annonce esquive).
+##
 ## Chaque ennemi règle ses attaques dans `EnemyStats.attacks` et peut ajouter
 ## ses effets (sons, chaînes invoquées) par les fonctions `_on_*`.
 
@@ -31,6 +35,8 @@ const MAX_FALL := 20.0
 const EYE_HEIGHT := 1.4
 ## Sécurité : une exécution que le héros ne termine pas tue quand même.
 const EXECUTION_TIMEOUT := 3.0
+## Écart de profondeur (m) sous lequel il est sur la ligne du héros.
+const LANE := 0.3
 ## En poursuite, plus près du héros que cela (il le traverse, après une
 ## ruée ou une roulade du héros), il recule avant d'attaquer.
 const MIN_GAP := 0.8
@@ -62,6 +68,9 @@ var _telegraphed := false
 var _stun_t := 0.0
 ## Orientation affichée (-1 à 1, 0 face caméra), qui suit `facing`.
 var _turn := -1.0
+## Profondeur praticable (réglée par la salle).
+var _depth_min := -2.5
+var _depth_max := 1.2
 
 @onready var health: HealthComponent = $Health
 @onready var model: EnemyModel = $Visual/Model
@@ -76,6 +85,10 @@ func _ready() -> void:
 	home = global_position
 	home_facing = facing
 	_turn = facing
+	var room := get_parent() as Room
+	if room != null:
+		_depth_min = room.depth_min
+		_depth_max = room.depth_max
 	_cooldowns.resize(stats.attacks.size())
 	_cooldowns.fill(0.0)
 	_update_visual(0.0)
@@ -172,10 +185,10 @@ func _physics_process(delta: float) -> void:
 		State.DEAD:
 			velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
 	velocity.y = maxf(velocity.y - GRAVITY * delta, -MAX_FALL)
-	velocity.z = 0.0
+	if state != State.CHASE:
+		velocity.z = move_toward(velocity.z, 0.0, stats.accel * delta)
 	move_and_slide()
-	if absf(position.z) > 0.0001:
-		position.z = 0.0
+	position.z = clampf(position.z, _depth_min, _depth_max)
 	_update_visual(delta)
 
 
@@ -255,13 +268,15 @@ func _update_chase(delta: float) -> void:
 			return
 	var dx := target.global_position.x - global_position.x
 	var dy := target.global_position.y - global_position.y
+	var dz := target.global_position.z - global_position.z
 	if absf(dx) > 0.25:
 		facing = signf(dx)
+	_follow_depth(dz, delta)
 	var dist := absf(dx)
-	if dist < MIN_GAP and absf(dy) < stats.attack_height and _can_walk(-facing):
+	if dist < MIN_GAP and absf(dz) < LANE and absf(dy) < stats.attack_height and _can_walk(-facing):
 		_walk(-facing * stats.chase_speed, delta)
 		return
-	var choice := choose_attack(dist, dy)
+	var choice := choose_attack(dist, dy, dz)
 	if choice >= 0:
 		_start_attack(choice)
 		return
@@ -282,6 +297,13 @@ func _update_chase(delta: float) -> void:
 		_walk(facing * stats.chase_speed, delta)
 	else:
 		_brake(delta)
+
+
+## Se décale en profondeur vers la ligne du héros (plus lentement que de
+## côté).
+func _follow_depth(dz: float, delta: float) -> void:
+	var speed := clampf(dz * 4.0, -1.0, 1.0) * stats.chase_speed * stats.depth_speed_ratio
+	velocity.z = move_toward(velocity.z, speed, stats.accel * delta)
 
 
 ## Distance où il cesse d'avancer : portée de son attaque de près la plus
@@ -342,14 +364,15 @@ func _can_see_target(chasing: bool = false) -> bool:
 
 # --- Attaques ---------------------------------------------------------------
 
-## Indice de la première attaque possible à cette distance (et cet écart de
-## hauteur) qui n'attend pas son délai, -1 sinon.
-func choose_attack(dist: float, dy: float) -> int:
+## Indice de la première attaque possible à cette distance (et ces écarts de
+## hauteur et de profondeur) qui n'attend pas son délai, -1 sinon. Les
+## attaques placées sur le héros (`at_target`) portent à toute profondeur.
+func choose_attack(dist: float, dy: float, dz: float = 0.0) -> int:
 	for i in stats.attacks.size():
 		var a := stats.attacks[i]
 		if _cooldowns[i] > 0.0 or dist < a.range_min or dist > a.range_max:
 			continue
-		if not a.at_target and absf(dy) >= stats.attack_height:
+		if not a.at_target and (absf(dy) >= stats.attack_height or absf(dz) >= LANE):
 			continue
 		return i
 	return -1
@@ -393,13 +416,13 @@ func _ground_below(at: Vector3) -> Vector3:
 	var from := at + Vector3.UP * 0.5
 	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 8.0, MASK_WORLD | MASK_PLATFORMS, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-	return Vector3(at.x, (hit["position"] as Vector3).y, 0.0) if not hit.is_empty() else Vector3(at.x, at.y, 0.0)
+	return Vector3(at.x, (hit["position"] as Vector3).y, at.z) if not hit.is_empty() else at
 
 
 ## Zone touchée par l'attaque en cours (centre, demi-tailles), repère du monde.
 func attack_box() -> AABB:
 	var a := attack
-	var half := Vector3(absf(a.reach_max - a.reach_min) * 0.5, (a.high - a.low) * 0.5, 0.6)
+	var half := Vector3(absf(a.reach_max - a.reach_min) * 0.5, (a.high - a.low) * 0.5, a.depth)
 	var center: Vector3
 	if a.at_target:
 		center = target_point + Vector3((a.reach_min + a.reach_max) * 0.5, (a.low + a.high) * 0.5, 0.0)

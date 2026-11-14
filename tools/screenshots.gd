@@ -10,7 +10,8 @@ extends Node
 ## « combat » : enchaînement, attaques en l'air et vers le bas, Pénitent
 ## (repérage, préparation, coup), coup reçu et mort du héros ; avec « m3 » :
 ## parade, contre et exécution d'un Pénitent, Psaume, Desservant (taillade,
-## ruée) et Hiérophante (chaînes, revers), puis les trois ennemis de près.
+## ruée) et Hiérophante (chaînes, revers), puis les trois ennemis de près ;
+## avec « depth » : le héros au fond, au milieu et devant.
 
 var level: TestChapel
 var out_dir := "user://screenshots"
@@ -57,6 +58,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if mode == "pixel":
 		_pixel_sequence()
+		return
+	if mode == "depth":
+		_depth_sequence()
 		return
 	if mode == "m3":
 		_m3_sequence()
@@ -468,3 +472,25 @@ func _m3_sequence() -> void:
 func _next() -> void:
 	_m3_step += 1
 	_m3_t = 0
+
+
+## Profondeur : le héros va au fond, revient au milieu puis va devant.
+func _depth_sequence() -> void:
+	var p := level.player
+	var c := p.controls
+	if frame == 2:
+		level.set_light_level(1)
+		p.teleport(Vector3(3.0, 0.05, 0.0), 1.0)
+		level.camera.snap()
+	if frame == 30:
+		c.depth = -1.0
+	if frame == 130:
+		_shot("depth_back")
+		c.depth = 1.0
+	if frame == 168:
+		c.depth = 0.0
+		_shot("depth_middle")
+		c.depth = 1.0
+	if frame == 230:
+		_shot("depth_front")
+		get_tree().quit()

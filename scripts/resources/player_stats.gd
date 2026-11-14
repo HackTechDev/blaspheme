@@ -6,6 +6,9 @@ extends Resource
 ## Allure par défaut : marche lourde ; la course se bascule (C).
 @export var walk_speed: float = 1.9
 @export var run_speed: float = 5.5
+## Vitesse en profondeur, en part de la vitesse de l'allure (plus lent que de
+## côté, comme dans un beat'em all).
+@export var depth_speed_ratio: float = 0.6
 ## Accélération et freinage au sol, puis en l'air (environ 0,12 s pour
 ## atteindre la pleine vitesse, 0,14 s pour s'arrêter).
 @export var ground_accel: float = 45.0
@@ -115,7 +118,7 @@ extends Resource
 @export var extase_per_execution: float = 25.0
 ## Psaume du Glas : coût, puis onde tout autour du héros (lourde, repousse).
 @export var psalm_cost: float = 50.0
-@export var psalm: AttackData = AttackData.make(0.5, 0.15, 0.5, 35.0, 3.5, 0.0, 6.0, true).with_zone(-3.5, 3.5, -0.3, 2.6)
+@export var psalm: AttackData = AttackData.make(0.5, 0.15, 0.5, 35.0, 3.5, 0.0, 6.0, true).with_zone(-3.5, 3.5, -0.3, 2.6).with_depth(3.0)
 
 
 ## Vitesse verticale de départ pour atteindre `jump_height`.

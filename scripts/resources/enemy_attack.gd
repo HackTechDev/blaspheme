@@ -27,6 +27,9 @@ extends Resource
 @export var reach_max: float = 2.1
 @export var low: float = 0.0
 @export var high: float = 1.3
+## Demi-profondeur de la zone (m) : le coup touche le héros si l'écart de
+## profondeur est sous `depth` + son rayon (0,3 m).
+@export var depth: float = 0.15
 ## Faux : attaque imparable (annonce rouge), à esquiver.
 @export var parryable: bool = true
 ## Vrai : la zone est placée là où se tenait le héros au début de l'annonce

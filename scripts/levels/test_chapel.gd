@@ -306,10 +306,11 @@ func _build_candles() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for g in groups:
-		var z := -2.3
+		# Au fond, hors de la profondeur où l'on marche.
+		var z := -2.82
 		for i in 5:
 			var h := rng.randf_range(0.15, 0.7)
-			var at := Vector3(g.x + rng.randf_range(-0.6, 0.6), g.y, z + rng.randf_range(-0.4, 0.4))
+			var at := Vector3(g.x + rng.randf_range(-0.6, 0.6), g.y, z + rng.randf_range(-0.12, 0.12))
 			var candle := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()
 			cyl.top_radius = 0.045
@@ -340,7 +341,7 @@ func _build_braziers() -> void:
 	ember.emission = Color(1.0, 0.35, 0.08)
 	ember.emission_energy_multiplier = 5.0
 	for x: float in [36.0, 46.0]:
-		var at := Vector3(x, -5.0, -2.0)
+		var at := Vector3(x, -5.0, -2.95)
 		var stand := MeshInstance3D.new()
 		var leg := CylinderMesh.new()
 		leg.top_radius = 0.06
@@ -412,7 +413,7 @@ func _build_reliquary_altar() -> void:
 	box.size = Vector3(2.2, 1.1, 1.2)
 	altar.mesh = box
 	altar.material_override = stone_material()
-	altar.position = Vector3(58.0, 2.55, -1.6)
+	altar.position = Vector3(58.0, 2.55, -3.1)
 	add_child(altar)
 	var brass := StandardMaterial3D.new()
 	brass.albedo_color = Color(0.6, 0.45, 0.18)
@@ -426,7 +427,7 @@ func _build_reliquary_altar() -> void:
 	seam.emission_energy_multiplier = 3.0
 	_reliquary = Node3D.new()
 	_reliquary.name = "Reliquary"
-	_reliquary.position = Vector3(58.0, 4.3, -1.6)
+	_reliquary.position = Vector3(58.0, 4.3, -3.1)
 	_reliquary.scale = Vector3.ONE * 2.0
 	add_child(_reliquary)
 	var core := MeshInstance3D.new()

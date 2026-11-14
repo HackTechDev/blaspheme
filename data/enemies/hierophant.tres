@@ -32,6 +32,7 @@ lunge = 0.0
 reach_min = -0.6
 reach_max = 0.6
 high = 2.4
+depth = 0.45
 parryable = false
 at_target = true
 

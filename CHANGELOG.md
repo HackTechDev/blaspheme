@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## Profondeur et nouvelles touches (2026-11-14)
+
+- Déplacement en profondeur, comme dans *Golden Axe* : flèche haut vers le fond, flèche bas vers l'avant (stick gauche et croix haut / bas à la manette), à 60 % de la vitesse de l'allure, dans toute la profondeur du sol (de -2,5 m à +1,2 m). Le héros reste de profil.
+- Monter (enjamber, escalader, se hisser) : S ; descendre (se laisser pendre, redescendre le long du mur, attaque vers le bas, traverser une plateforme avec Espace) : X. À la manette : stick droit haut / bas.
+- Escalade, rebords et enjambements à n'importe quelle profondeur ; plateformes élargies à toute la profondeur.
+- Combat sur la même ligne : les coups ne portent qu'à environ 0,5 m d'écart de profondeur. Les ennemis se mettent sur la ligne du héros avant d'attaquer ; un pas de côté en profondeur pendant leur annonce esquive (sauf les chaînes du Hiérophante, placées sur le héros). Le Psaume frappe à toute profondeur.
+- Cierges, braseros et autel du chœur repoussés au fond de la chapelle.
+- Caméra en plongée (environ 15° au lieu de 4°) : plus le héros va au fond, plus il monte à l'écran.
+- 8 tests (145 en tout) ; mode « depth » de l'outil de captures.
+
 ## M3 – Parade et ennemis (2026-11-14)
 
 - Parade (I, RB à la manette) : fenêtre de 0,2 s, de face, contre les attaques à l'annonce orangée ; le Croc sort tout seul ; elle annule aussi le retour d'une attaque. Parade manquée : le héros reste en garde jusqu'à 0,45 s.

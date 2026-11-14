@@ -17,6 +17,9 @@ extends Resource
 @export var reach_max: float = 1.5
 @export var low: float = 0.3
 @export var high: float = 1.9
+## Demi-profondeur de la zone (m) : la cible est touchée si l'écart de
+## profondeur est sous `depth` + son rayon (environ 0,35 m).
+@export var depth: float = 0.15
 ## Élan vers l'avant pendant la préparation et le coup (m/s).
 @export var lunge: float = 1.5
 
@@ -40,6 +43,12 @@ func with_zone(p_reach_min: float, p_reach_max: float, p_low: float, p_high: flo
 	reach_max = p_reach_max
 	low = p_low
 	high = p_high
+	return self
+
+
+## Change la demi-profondeur de la zone (pour chaîner).
+func with_depth(p_depth: float) -> AttackData:
+	depth = p_depth
 	return self
 
 

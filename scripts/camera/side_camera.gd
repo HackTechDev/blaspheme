@@ -1,6 +1,6 @@
 class_name SideCamera
 extends Node3D
-## Caméra de profil qui suit le héros sur le plan XY.
+## Caméra de profil, en plongée, qui suit le héros sur le plan XY.
 ##
 ## Perspective à faible focale : le décor en profondeur défile moins vite que
 ## le plan de jeu (parallaxe naturelle). Le cadre anticipe la direction du
@@ -13,8 +13,11 @@ extends Node3D
 @export var fov: float = 40.0
 ## Hauteur du point visé au-dessus des pieds du héros.
 @export var height: float = 1.5
-## Légère plongée : la caméra est plus haute que le point visé.
-@export var elevation: float = 1.0
+## Plongée : la caméra est plus haute que le point visé (3,5 m à 13 m de
+## distance, environ 15°), pour lire la profondeur comme dans un beat'em
+## all : plus le héros va au fond, plus il monte à l'écran. Plus haut, les
+## plateformes (profondes de 4 m) cacheraient le héros qui passe dessous.
+@export var elevation: float = 3.5
 @export var look_ahead: float = 1.8
 @export var follow_rate: float = 6.0
 @export var vertical_rate: float = 3.5

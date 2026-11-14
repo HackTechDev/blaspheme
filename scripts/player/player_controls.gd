@@ -6,8 +6,10 @@ extends RefCounted
 ## permet aux tests de piloter le héros en écrivant ces champs (`scripted`)
 ## sans passer par `Input`.
 
-## x : -1 (gauche) à 1 (droite) ; y : -1 (bas) à 1 (haut).
+## x : -1 (gauche) à 1 (droite) ; y : -1 (descendre, X) à 1 (monter, S).
 var move := Vector2.ZERO
+## Profondeur : -1 vers le fond (flèche haut), 1 vers l'avant (flèche bas).
+var depth := 0.0
 var jump := false
 var dodge := false
 ## Bascule marche / course (C).
@@ -28,6 +30,7 @@ func read_input() -> void:
 	if scripted:
 		return
 	move = Vector2(Input.get_axis(&"move_left", &"move_right"), Input.get_axis(&"move_down", &"move_up"))
+	depth = Input.get_axis(&"depth_back", &"depth_front")
 	jump = Input.is_action_pressed(&"jump")
 	dodge = Input.is_action_pressed(&"dodge")
 	run_toggle = Input.is_action_pressed(&"toggle_run")
@@ -39,6 +42,7 @@ func read_input() -> void:
 
 func release_all() -> void:
 	move = Vector2.ZERO
+	depth = 0.0
 	jump = false
 	dodge = false
 	run_toggle = false
