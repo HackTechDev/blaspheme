@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Héros rouge sang (2026-11-15)
+
+- Le Captif passe du gris et beige au rouge sang : manteau cramoisi sombre, cuir sang-de-bœuf, bandages imbibés, ferrures cuivrées, yeux rouges ; peau pâle et lame d'acier gardées pour le contraste.
+- Palette du rendu pixel enrichie de 6 teintes (45 en tout) : rampe de rouges sang des ombres aux tons moyens, et deux tons de bandage imbibé. Sans elles, les rouges sombres retombaient sur les bruns et les oranges de flamme.
+
 ## Grimpe et descente plus rapides (2026-11-14)
 
 - Montée et descente le long d'un mur deux fois plus rapides (2,2 et 2,8 m/s au lieu de 1,1 et 1,4, avant l'accélération de 30 % de la chapelle) : le grand mur se grimpe en environ 1,6 s au lieu de 3 s.

@@ -141,15 +141,17 @@ const RECOVER_THIGH_R: Array[float] = [0.4, -0.1, -0.1, -0.12]
 const RECOVER_KNEE_R: Array[float] = [-1.0, -1.47, -1.45, -0.1]
 const RECOVER_LEAN: Array[float] = [-0.3, -0.6, -0.4, -0.1]
 
-@export var coat_color := Color(0.17, 0.15, 0.16)
-@export var leather_color := Color(0.32, 0.21, 0.14)
-@export var skin_color := Color(0.78, 0.72, 0.66)
-@export var iron_color := Color(0.38, 0.38, 0.4)
-@export var brass_color := Color(0.55, 0.4, 0.18)
-@export var bandage_color := Color(0.62, 0.56, 0.47)
-@export var blood_color := Color(0.32, 0.03, 0.03)
+## Palette rouge sang : manteau sang séché, cuir sang-de-bœuf, bandages
+## imbibés, ferrures cuivrées ; peau pâle et lame d'acier pour le contraste.
+@export var coat_color := Color(0.2, 0.0, 0.022)
+@export var leather_color := Color(0.15, 0.02, 0.025)
+@export var skin_color := Color(0.8, 0.68, 0.63)
+@export var iron_color := Color(0.32, 0.25, 0.26)
+@export var brass_color := Color(0.45, 0.13, 0.08)
+@export var bandage_color := Color(0.3, 0.05, 0.06)
+@export var blood_color := Color(0.45, 0.0, 0.02)
 ## Lueur des yeux derrière la cage.
-@export var eye_color := Color(1.0, 0.35, 0.15)
+@export var eye_color := Color(1.0, 0.16, 0.1)
 ## Calques de rendu des maillages : le calque 2 reçoit la lumière propre au
 ## héros (`CharacterLight`, qui n'éclaire que lui).
 @export_flags_3d_render var render_layers: int = 0b11
