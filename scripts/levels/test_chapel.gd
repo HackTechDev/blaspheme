@@ -59,7 +59,15 @@ var enemies_layout: Array = [
 	[HIEROPHANT, Vector3(55.0, 2.0, 0.0)],
 ]
 
+## Bulles d'aide du niveau d'initiation (touches des actions, voir
+## `_build_hints`).
+@export var show_hints: bool = true
+
 var _reliquary: Node3D
+var hints: TutorialHints
+## Ennemis tués depuis le lancement : l'aide de base du combat (attaquer,
+## parer) ne s'affiche que jusqu'au premier.
+var kills := 0
 
 @onready var camera: SideCamera = $SideCamera
 @onready var player: Player = $Player
@@ -83,6 +91,11 @@ func _ready() -> void:
 	for entry: Array in enemies_layout:
 		add_enemy(entry[0] as PackedScene, entry[1] as Vector3, -1.0)
 	register_player(player)
+	for enemy in get_tree().get_nodes_in_group(&"enemies"):
+		if enemy is Enemy and is_ancestor_of(enemy):
+			(enemy as Enemy).died.connect(func() -> void: kills += 1)
+	if show_hints:
+		_build_hints()
 	set_light_level(start_light_level)
 	camera.bounds = bounds
 	camera.snap()
@@ -97,6 +110,73 @@ func _process(delta: float) -> void:
 	if _reliquary != null:
 		_reliquary.rotate_y(delta * 0.4)
 		_reliquary.rotate_object_local(Vector3.RIGHT, delta * 0.25)
+
+
+# --- Bulles d'aide -----------------------------------------------------------
+
+## Bulles du parcours (devant chaque obstacle, à la hauteur des pieds du
+## héros) et des situations de combat (au-dessus du héros, par priorité).
+func _build_hints() -> void:
+	hints = TutorialHints.new()
+	hints.name = "TutorialHints"
+	add_child(hints)
+	hints.setup(player, camera.camera)
+	# Combat : la première situation vraie s'affiche.
+	hints.add_situation(func() -> bool: return player.can_counter(), [["J", "contre !"]])
+	hints.add_situation(func() -> bool: return player.find_execution_target() != null, [["J", "exécution de l'ennemi à genoux"]])
+	hints.add_situation(func() -> bool: return player.extase >= player.stats.psalm_cost and _enemy_near(6.0) != null, [["O", "Psaume du Glas (moitié de l'Extase)"]])
+	hints.add_situation(func() -> bool: return _enemy_winding_up(false), [["Maj", "roulade : annonce rouge, imparable"]])
+	hints.add_situation(func() -> bool: return _enemy_winding_up(true), [["I", "parer l'annonce orangée"]])
+	hints.add_situation(func() -> bool: return not player.armed and _enemy_near(6.0) != null, [["A", "sortir le Croc"]])
+	hints.add_situation(func() -> bool: return kills == 0 and _enemy_near(6.0) != null, [["J", "attaquer"], ["I", "parer"]])
+	# Parcours.
+	hints.add_place(Rect2(-5.0, -0.5, 7.5, 1.5), Vector3(-1.0, 2.9, 0.0), [["Q+D", "marcher"], ["C", "courir"], ["↑+↓", "fond / avant"]])
+	_climb_hint(Rect2(4.5, -0.5, 2.5, 1.0), Vector3(7.0, 1.7, 0.0), "enjamber")
+	_climb_hint(Rect2(10.3, -0.5, 1.7, 2.0), Vector3(12.0, 1.9, 0.0), "enjamber")
+	_climb_hint(Rect2(13.4, -0.5, 1.6, 1.0), Vector3(15.0, 2.6, 0.0), "escalader (tenir)")
+	hints.add_place(Rect2(18.5, 4.0, 2.5, 1.0), Vector3(21.0, 5.4, 0.0), [["X", "descendre le long du mur"]])
+	hints.add_place(Rect2(21.0, -0.5, 3.0, 1.0), Vector3(24.0, 1.7, 0.0), [["Maj", "roulade sous le passage bas"]])
+	hints.add_place(Rect2(28.6, -0.5, 1.4, 1.0), Vector3(30.0, 1.0, 0.0), [["X", "se pendre au bord, puis descendre"]])
+	hints.add_place(Rect2(30.0, -5.5, 4.0, 1.0), Vector3(34.0, -2.3, 0.0), [["Espace", "sauter sous le bord"], ["S", "se hisser"]], func() -> bool: return not player.armed)
+	hints.add_place(Rect2(30.0, -5.5, 4.0, 1.0), Vector3(34.0, -2.3, 0.0), [["A", "ranger le Croc"], ["Espace", "sauter"], ["S", "se hisser"]], func() -> bool: return player.armed)
+	hints.add_place(Rect2(35.5, -3.5, 2.0, 1.0), Vector3(37.5, -0.3, 0.0), [["Espace", "sauter"], ["S", "se hisser"]])
+	hints.add_place(Rect2(40.5, -1.5, 2.0, 1.0), Vector3(42.5, 1.7, 0.0), [["Espace", "sauter"], ["S", "se hisser"]])
+	_climb_hint(Rect2(45.8, 0.5, 2.2, 1.0), Vector3(48.0, 2.8, 0.0), "enjamber")
+
+
+## Bulle devant un obstacle à franchir avec haut : Croc en main, rappelle de
+## le ranger d'abord.
+func _climb_hint(zone: Rect2, anchor: Vector3, action: String) -> void:
+	hints.add_place(zone, anchor, [["S", action]], func() -> bool: return not player.armed)
+	hints.add_place(zone, anchor, [["A", "ranger le Croc"], ["S", action]], func() -> bool: return player.armed)
+
+
+## Ennemi vivant à moins de `reach` m devant ou derrière le héros, à peu près
+## à sa hauteur ; null sinon.
+func _enemy_near(reach: float) -> Enemy:
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as Enemy
+		if enemy == null or enemy.is_dead() or not is_ancestor_of(enemy):
+			continue
+		var d := enemy.global_position - player.global_position
+		if absf(d.x) < reach and absf(d.y) < 1.6:
+			return enemy
+	return null
+
+
+## Vrai si un ennemi proche prépare une attaque parable (`parryable`) ou
+## imparable.
+func _enemy_winding_up(parryable: bool) -> bool:
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as Enemy
+		if enemy == null or enemy.is_dead() or not is_ancestor_of(enemy):
+			continue
+		if enemy.state != Enemy.State.WINDUP or enemy.attack == null or enemy.attack.parryable != parryable:
+			continue
+		var d := enemy.global_position - player.global_position
+		if absf(d.x) < 6.0 and (absf(d.y) < 1.6 or enemy.attack.at_target):
+			return true
+	return false
 
 
 # --- Ambiance --------------------------------------------------------------

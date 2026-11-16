@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## Bulles d'aide du niveau d'initiation (2026-11-16)
+
+- La chapelle affiche des bulles d'aide (cartouche sombre bordé de laiton, touches dessinées en touches de clavier) qui apparaissent en fondu devant chaque obstacle : marcher, courir et profondeur au départ ; ranger le Croc puis enjamber (marche, sarcophage, bord du chœur) ; escalader le grand mur ; en descendre ; roulade sous le passage bas ; se pendre au bord de la fosse ; sauter et se hisser sur les plateformes.
+- En combat, une bulle au-dessus du héros donne la bonne touche selon la situation : contre, exécution, Psaume, roulade sous une annonce rouge, parade d'une annonce orangée, sortir le Croc, et attaquer / parer jusqu'au premier ennemi tué.
+- Mode « hints » de l'outil de captures. 5 tests (155 en tout).
+- Rendu pixel : ses caméras ne sont plus interpolées par la physique (elles recopient la caméra de la salle, déjà interpolée) ; plus d'avertissement « Interpolated Camera3D triggered from outside physics process ».
+
 ## Première direction artistique pixel-art (2026-11-16)
 
 - La chapelle démarre en lumière normale (au lieu de maximale), toujours en rendu « pixel 540 ».

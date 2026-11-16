@@ -11,7 +11,8 @@ extends Node
 ## (repérage, préparation, coup), coup reçu et mort du héros ; avec « m3 » :
 ## parade, contre et exécution d'un Pénitent, Psaume, Desservant (taillade,
 ## ruée) et Hiérophante (chaînes, revers), puis les trois ennemis de près ;
-## avec « depth » : le héros au fond, au milieu et devant.
+## avec « depth » : le héros au fond, au milieu et devant ; avec « hints » :
+## les bulles d'aide devant chaque obstacle du parcours et en combat.
 
 var level: TestChapel
 var out_dir := "user://screenshots"
@@ -58,6 +59,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if mode == "pixel":
 		_pixel_sequence()
+		return
+	if mode == "hints":
+		_hints_sequence()
 		return
 	if mode == "depth":
 		_depth_sequence()
@@ -494,3 +498,41 @@ func _depth_sequence() -> void:
 	if frame == 230:
 		_shot("depth_front")
 		get_tree().quit()
+
+
+## Bulles d'aide : le héros posé devant chaque obstacle (Croc rangé, sauf
+## devant la marche), puis face au premier Pénitent.
+func _hints_sequence() -> void:
+	var p := level.player
+	var spots: Array = [
+		["start", Vector3(-2.0, 0.05, 0.0), false],
+		["marche", Vector3(5.6, 0.05, 0.0), true],
+		["sarcophage", Vector3(11.2, 0.05, 0.0), false],
+		["mur", Vector3(14.2, 0.05, 0.0), false],
+		["haut_du_mur", Vector3(19.6, 4.55, 0.0), false],
+		["passage", Vector3(22.6, 0.05, 0.0), false],
+		["bord_fosse", Vector3(29.3, 0.05, 0.0), false],
+		["plateforme", Vector3(32.4, -4.95, 0.0), false],
+		["choeur", Vector3(46.8, 1.05, 0.0), false],
+	]
+	var i := frame / 50
+	var step := frame % 50
+	if i >= spots.size():
+		if frame == spots.size() * 50 + 2:
+			for e in get_tree().get_nodes_in_group(&"enemies"):
+				if e is Enemy and (e as Enemy).home.x > 5.0 and (e as Enemy).home.x < 6.0:
+					p.teleport(Vector3(3.0, 0.05, 0.0), 1.0)
+					level.camera.snap()
+		if frame == spots.size() * 50 + 60:
+			_shot("hints_combat")
+			get_tree().quit()
+		return
+	if step == 2:
+		for e in get_tree().get_nodes_in_group(&"enemies"):
+			if e is Enemy and absf((e as Enemy).home.x - 5.5) > 0.1:
+				(e as Enemy).set_physics_process(false)
+		p.armed = spots[i][2]
+		p.teleport(spots[i][1], 1.0)
+		level.camera.snap()
+	if step == 45:
+		_shot("hints_%d_%s" % [i, spots[i][0]])

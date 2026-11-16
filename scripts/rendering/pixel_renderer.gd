@@ -127,6 +127,10 @@ func _build() -> void:
 	_view.audio_listener_enable_3d = false
 	add_child(_view)
 	_camera = Camera3D.new()
+	# Recopiée à chaque image d'affichage depuis la caméra de la salle, déjà
+	# interpolée : pas d'interpolation de physique en plus (sinon Godot
+	# signale une caméra interpolée déplacée hors de la physique).
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_camera.cull_mask &= ~MASK_LAYER
 	_view.add_child(_camera)
 
@@ -139,6 +143,7 @@ func _build() -> void:
 	_mask.audio_listener_enable_3d = false
 	add_child(_mask)
 	_mask_camera = Camera3D.new()
+	_mask_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.background_color = Color.BLACK
