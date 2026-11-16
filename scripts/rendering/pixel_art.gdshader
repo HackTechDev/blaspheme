@@ -7,8 +7,8 @@ shader_type canvas_item;
 uniform sampler2D outline_mask : filter_nearest;
 uniform bool use_palette = true;
 uniform bool use_outline = true;
-// Amplitude du tramage (0 = aucun).
-uniform float dither = 0.03;
+// Amplitude du tramage (0 = aucun : aplats nets, comme un pixel-art dessiné).
+uniform float dither = 0.0;
 uniform vec3 outline_color : source_color = vec3(0.027, 0.024, 0.04);
 
 // Palette (sRGB), riche en tons sombres (la chapelle est très sombre) :

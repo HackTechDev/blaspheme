@@ -123,6 +123,16 @@ func _build_environment() -> void:
 	env.volumetric_fog_albedo = Color(0.6, 0.65, 0.8)
 	env.volumetric_fog_emission = Color(0.01, 0.012, 0.02)
 	env.volumetric_fog_length = 40.0
+	# Brume de profondeur (perspective atmosphérique) : le plan de jeu (à
+	# 13 m de la caméra) reste net, le mur du fond et les colonnes
+	# s'estompent dans la nuit bleutée.
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(0.13, 0.15, 0.24)
+	env.fog_density = 0.7
+	env.fog_depth_begin = 13.5
+	env.fog_depth_end = 24.0
+	env.fog_depth_curve = 1.0
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 0.85
 	env.adjustment_contrast = 1.08

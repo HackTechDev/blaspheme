@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## Première direction artistique pixel-art (2026-11-16)
+
+- Plus de tramage : aplats nets ramenés à la palette, comme un pixel-art dessiné.
+- Pierre de taille dessinée en pixels (assises décalées de 0,4 m, joints, arête haute éclairée, arête basse ombrée, taches, rares fissures) au lieu d'un bruit cellulaire en taches.
+- Lecture « éclairée par le haut » : les dessus praticables des blocs ressortent, leurs faces verticales s'assombrissent en descendant (`stone.gdshader`).
+- Plateformes en planches (joints, fil du bois, clous) au lieu d'un brun uni.
+- Brume de profondeur dans la chapelle : le plan de jeu reste net, le mur du fond et les colonnes s'estompent dans la nuit bleutée.
+
 ## Héros rouge sang (2026-11-15)
 
 - Le Captif passe du gris et beige au rouge sang : manteau cramoisi sombre, cuir sang-de-bœuf, bandages imbibés, ferrures cuivrées, yeux rouges ; peau pâle et lame d'acier gardées pour le contraste.

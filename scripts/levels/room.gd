@@ -27,7 +27,19 @@ const LINK_STEP := 0.085
 @export var depth_min: float = -2.5
 @export var depth_max: float = 1.2
 
-static var _stone: StandardMaterial3D
+## Pierre de taille : taille de l'image (pixels) et côté couvert (m). Une
+## assise fait `MASONRY_SPAN` / 8, soit 0,4 m (le héros mesure 4 à 5 assises).
+const MASONRY_SIZE := 128
+const MASONRY_SPAN := 3.2
+
+## Planches : taille de l'image (pixels) et côté couvert (m), soit des
+## planches de 0,2 m de large.
+const PLANK_SIZE := 64
+const PLANK_SPAN := 1.6
+
+const STONE_SHADER := preload("res://scripts/levels/stone.gdshader")
+
+static var _stone: ShaderMaterial
 static var _wood: StandardMaterial3D
 static var _iron: StandardMaterial3D
 
@@ -154,7 +166,9 @@ func set_light_level(level: int) -> void:
 ## Bloc plein (couche Monde). `rect` : position = coin bas gauche, en mètres.
 func add_block(rect: Rect2, material: Material = null, back: float = BACK_DEPTH, front: float = FRONT_DEPTH) -> StaticBody3D:
 	var body := _static_body(rect, back, front, 1)
-	_add_visual(body, Vector3(rect.size.x, rect.size.y, back + front), material if material != null else stone_material())
+	var visual := _add_visual(body, Vector3(rect.size.x, rect.size.y, back + front), material if material != null else stone_material())
+	# Faces verticales assombries sous le dessus (voir `stone.gdshader`).
+	visual.set_instance_shader_parameter(&"top_y", rect.end.y)
 	add_child(body)
 	return body
 
@@ -236,51 +250,134 @@ func finish_chains() -> void:
 
 # --- Matériaux partagés ----------------------------------------------------
 
-## Pierre : bruit cellulaire (blocs irréguliers) plaqué en triplanaire dans
-## les coordonnées du monde, avec relief.
-static func stone_material() -> StandardMaterial3D:
+## Pierre de taille : assises de blocs décalées, joints sombres, arête haute
+## éclairée et arête basse ombrée, taches et rares fissures ; dessinée en
+## pixels (`masonry_image`) et plaquée dans les coordonnées du monde
+## (`stone.gdshader`). Aplats nets : une fois ramenés à la palette du rendu
+## pixel, les blocs se lisent comme dessinés à la main. Les blocs posés par
+## `add_block` s'assombrissent sous leur dessus (lecture « éclairée par le
+## haut ») ; les autres usages (mur du fond, colonnes, autel) non.
+static func stone_material() -> ShaderMaterial:
 	if _stone != null:
 		return _stone
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
-	noise.frequency = 0.012
-	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
-	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
-	noise.fractal_octaves = 3
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.1, 0.1, 0.12))
-	ramp.set_color(1, Color(0.42, 0.4, 0.42))
-	var albedo := NoiseTexture2D.new()
-	albedo.width = 512
-	albedo.height = 512
-	albedo.seamless = true
-	albedo.noise = noise
-	albedo.color_ramp = ramp
-	var normal := NoiseTexture2D.new()
-	normal.width = 512
-	normal.height = 512
-	normal.seamless = true
-	normal.noise = noise
-	normal.as_normal_map = true
-	normal.bump_strength = 6.0
-	_stone = StandardMaterial3D.new()
-	_stone.albedo_texture = albedo
-	_stone.albedo_color = Color(0.55, 0.55, 0.62)
-	_stone.normal_enabled = true
-	_stone.normal_texture = normal
-	_stone.roughness = 0.92
-	_stone.uv1_triplanar = true
-	_stone.uv1_world_triplanar = true
-	_stone.uv1_scale = Vector3.ONE * 0.25
+	_stone = ShaderMaterial.new()
+	_stone.shader = STONE_SHADER
+	_stone.set_shader_parameter(&"albedo_tex", ImageTexture.create_from_image(masonry_image()))
+	_stone.set_shader_parameter(&"span", MASONRY_SPAN)
 	return _stone
 
 
+## Image de la pierre de taille, carrée de `MASONRY_SIZE` pixels,
+## raccordable. Tirage fixe : le décor est le même à chaque lancement.
+static func masonry_image() -> Image:
+	var n := MASONRY_SIZE
+	var rows := 8
+	var row_h := n / rows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1187
+	var albedo := Image.create(n, n, false, Image.FORMAT_RGB8)
+	for r in rows:
+		var y0 := r * row_h
+		# Blocs de 2 à 4 demi-assises de long, assises décalées.
+		var x := (r % 2) * row_h + rng.randi_range(0, 3)
+		var first_x := x
+		while x < first_x + n:
+			var w := row_h * rng.randi_range(2, 4) + rng.randi_range(-2, 2)
+			w = mini(w, first_x + n - x)
+			_draw_block(albedo, rng, x, y0, w, row_h)
+			x += w
+	albedo.generate_mipmaps()
+	return albedo
+
+
+## Un bloc de `w` × `h` pixels à (`x0`, `y0`) (repli horizontal) : joint en
+## haut et à gauche, valeur propre, arêtes, taches et parfois une fissure
+## (trait vertical brisé).
+static func _draw_block(albedo: Image, rng: RandomNumberGenerator, x0: int, y0: int, w: int, h: int) -> void:
+	var n := albedo.get_width()
+	var base := rng.randf_range(0.42, 0.62)
+	var warm := rng.randf_range(-0.03, 0.03)
+	var stains: Array[Vector3] = []
+	for i in rng.randi_range(0, 2):
+		stains.append(Vector3(rng.randi_range(2, w - 3), rng.randi_range(2, h - 3), rng.randf_range(2.0, 5.0)))
+	var crack := rng.randf() < 0.1
+	var crack_x := rng.randi_range(3, maxi(w - 4, 3))
+	for dy in h:
+		for dx in w:
+			var px := posmod(x0 + dx, n)
+			var py := y0 + dy
+			var v := base
+			if dy < 2 or dx == 0:
+				# Joint.
+				v = 0.12
+			else:
+				if dy == 2:
+					v += 0.16
+				elif dy == 3:
+					v += 0.07
+				elif dy == h - 1:
+					v -= 0.14
+				if dx == 1:
+					v += 0.06
+				elif dx == w - 1:
+					v -= 0.1
+				for st in stains:
+					if Vector2(dx - st.x, (dy - st.y) * 1.6).length() < st.z:
+						v -= 0.07
+				if crack and dx == crack_x + (1 if dy * 2 > h else 0) and dy > 3 and dy < h - 2:
+					v = 0.2
+			v = clampf(v, 0.0, 1.0)
+			albedo.set_pixel(px, py, Color(v + warm, v, v - warm * 0.5))
+
+
+## Bois des plateformes : planches dans la longueur (joints sombres, fil du
+## bois, clous), dessinées en pixels et plaquées dans les coordonnées du monde.
 static func wood_material() -> StandardMaterial3D:
 	if _wood == null:
 		_wood = StandardMaterial3D.new()
-		_wood.albedo_color = Color(0.16, 0.1, 0.07)
+		_wood.albedo_texture = ImageTexture.create_from_image(plank_image())
+		_wood.albedo_color = Color(1.0, 0.74, 0.56)
 		_wood.roughness = 0.85
+		_wood.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		_wood.uv1_triplanar = true
+		_wood.uv1_world_triplanar = true
+		_wood.uv1_scale = Vector3.ONE / PLANK_SPAN
 	return _wood
+
+
+## Image des planches, carrée de `PLANK_SIZE` pixels, raccordable : 8 planches
+## de largeur fixe, aboutées à des longueurs tirées au hasard.
+static func plank_image() -> Image:
+	var n := PLANK_SIZE
+	var rows := 8
+	var row_h := n / rows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2203
+	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+	for r in rows:
+		var x := rng.randi_range(0, n - 1)
+		var first_x := x
+		while x < first_x + n:
+			var w := mini(rng.randi_range(n / 3, n), first_x + n - x)
+			var base := rng.randf_range(0.34, 0.5)
+			var grain := rng.randi_range(2, row_h - 2)
+			for dx in w:
+				for dy in row_h:
+					var v := base
+					if dy == 0 or dx == 0:
+						v = 0.08
+					elif dy == 1:
+						v += 0.1
+					elif dy == row_h - 1:
+						v -= 0.1
+					elif dy == grain and (dx / 5) % 3 != 0:
+						v -= 0.07
+					if (dx == 3 or dx == w - 3) and dy == row_h / 2:
+						v = 0.62
+					img.set_pixel(posmod(x + dx, n), r * row_h + dy, Color(v, v * 0.8, v * 0.65))
+			x += w
+	img.generate_mipmaps()
+	return img
 
 
 static func iron_material() -> StandardMaterial3D:
@@ -307,10 +404,11 @@ func _static_body(rect: Rect2, back: float, front: float, layer: int) -> StaticB
 	return body
 
 
-func _add_visual(body: Node3D, size: Vector3, material: Material) -> void:
+func _add_visual(body: Node3D, size: Vector3, material: Material) -> MeshInstance3D:
 	var visual := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	visual.mesh = mesh
 	visual.material_override = material
 	body.add_child(visual)
+	return visual
