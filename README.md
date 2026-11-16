@@ -47,7 +47,7 @@ Combat : la barre de vie est en haut à gauche, la jauge d'Extase dessous (elle 
 
 À la mort, le héros réapparaît au départ et les ennemis reviennent (l'Extase est gardée).
 
-Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; la salle démarre en rendu pixel 540 et en lumière maximale ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale) ; le bouton « Recommencer » recharge la salle (héros, ennemis et réglages remis à zéro) ; le bouton « Rendu » essaie un rendu pixel-art (normal, puis pixel 540, 360, 270, 180, 135 et 90 : hauteur de l'image en pixels, plus elle est petite plus les pixels sont gros).
+Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; la salle démarre en rendu pixel 540 et en lumière normale ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale) ; le bouton « Recommencer » recharge la salle (héros, ennemis et réglages remis à zéro) ; le bouton « Rendu » essaie un rendu pixel-art (normal, puis pixel 540, 360, 270, 180, 135 et 90 : hauteur de l'image en pixels, plus elle est petite plus les pixels sont gros).
 
 Les touches sont définies par position physique : sur un clavier QWERTY, Q, A et Z deviennent A, Q et W (S et X ne changent pas).
 

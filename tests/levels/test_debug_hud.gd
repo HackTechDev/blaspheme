@@ -26,18 +26,18 @@ func _hud() -> DebugHud:
 func test_light_button_cycles_levels() -> void:
 	var hud := _hud()
 	await get_tree().process_frame
-	assert_eq(level.light_level, 2, "lumière maximale au lancement")
-	assert_eq(hud.light_button.text, "Lumière : maximale")
-	hud.light_button.pressed.emit()
-	assert_eq(level.light_level, 0)
+	assert_eq(level.light_level, 0, "lumière normale au lancement")
 	assert_eq(hud.light_button.text, "Lumière : normale")
 	var env := (level.get_node("WorldEnvironment") as WorldEnvironment).environment
 	var base := env.ambient_light_energy
 	hud.light_button.pressed.emit()
+	assert_eq(level.light_level, 1)
 	assert_eq(hud.light_button.text, "Lumière : forte")
 	assert_gt(env.ambient_light_energy, base)
 	hud.light_button.pressed.emit()
-	assert_eq(level.light_level, 2)
+	assert_eq(hud.light_button.text, "Lumière : maximale")
+	hud.light_button.pressed.emit()
+	assert_eq(level.light_level, 0)
 
 
 func test_buttons_do_not_take_focus() -> void:

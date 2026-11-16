@@ -2,6 +2,7 @@
 
 ## Première direction artistique pixel-art (2026-11-16)
 
+- La chapelle démarre en lumière normale (au lieu de maximale), toujours en rendu « pixel 540 ».
 - Plus de tramage : aplats nets ramenés à la palette, comme un pixel-art dessiné.
 - Pierre de taille dessinée en pixels (assises décalées de 0,4 m, joints, arête haute éclairée, arête basse ombrée, taches, rares fissures) au lieu d'un bruit cellulaire en taches.
 - Lecture « éclairée par le haut » : les dessus praticables des blocs ressortent, leurs faces verticales s'assombrissent en descendant (`stone.gdshader`).

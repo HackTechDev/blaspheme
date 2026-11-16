@@ -46,7 +46,7 @@ const PENITENT := preload("res://scenes/enemies/penitent.tscn")
 const DESSERVANT := preload("res://scenes/enemies/desservant.tscn")
 const HIEROPHANT := preload("res://scenes/enemies/hierophant.tscn")
 ## Éclairage au lancement (0 normal à 2 maximal, voir `Room.LIGHT_LEVEL_NAMES`).
-@export var start_light_level: int = 2
+@export var start_light_level: int = 0
 ## Vitesse du jeu (`Engine.time_scale`) tant que la chapelle est chargée :
 ## déplacements, combat et animations du héros et des ennemis ensemble, sans
 ## changer les distances (sauts, roulade, ruées). 1,3 : 30 % plus vif.
