@@ -190,3 +190,31 @@ func test_roll_ending_inside_enemy_stays_passable() -> void:
 	assert_false(player.get_collision_layer_value(Player.LAYER_BODY))
 	await frames(60)
 	assert_true(player.get_collision_layer_value(Player.LAYER_BODY), "solide une fois sorti")
+
+
+## Chaque coup de Croc qui porte fait jaillir une gerbe de sang de l'ennemi,
+## qui disparaît une fois retombée.
+func test_croc_hit_sprays_blood() -> void:
+	await make_room([], [], Vector3(0.0, 0.0, 0.0))
+	var enemy := make_passive(await add_penitent(Vector3(1.2, 0.0, 0.0)))
+	await settle()
+	assert_eq(get_tree().get_nodes_in_group(BloodSpray.GROUP).size(), 0)
+	press_attack()
+	assert_gt(await frames_until(func() -> bool: return get_tree().get_nodes_in_group(BloodSpray.GROUP).size() > 0, 40), -1, "gerbe au coup")
+	var spray := get_tree().get_nodes_in_group(BloodSpray.GROUP)[0] as BloodSpray
+	assert_eq(spray.direction, 1.0, "dans le sens du coup")
+	assert_gt(spray.global_position.y, enemy.global_position.y + 0.8, "à hauteur de poitrine")
+	await frames(90)
+	assert_eq(get_tree().get_nodes_in_group(BloodSpray.GROUP).size(), 0, "disparue une fois retombée")
+
+
+## L'onde du Psaume n'est pas une lame : pas de sang.
+func test_psalm_does_not_spray_blood() -> void:
+	await make_room([], [], Vector3(0.0, 0.0, 0.0))
+	var enemy := make_passive(await add_penitent(Vector3(2.0, 0.0, 0.0)))
+	await settle()
+	player.add_extase(100.0)
+	press_psalm()
+	await frames(60)
+	assert_lt(enemy.health.health, enemy.stats.max_health, "l'onde a frappé")
+	assert_eq(get_tree().get_nodes_in_group(BloodSpray.GROUP).size(), 0)

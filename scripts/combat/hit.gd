@@ -22,6 +22,9 @@ var parried: bool = false
 var counter: bool = false
 ## Exécution d'un ennemi étourdi : le tue quels que soient ses points de vie.
 var execution: bool = false
+## Coup de lame (le Croc) : fait jaillir le sang de la cible (voir
+## `BloodSpray`). Faux pour l'onde du Psaume.
+var blade: bool = false
 var source: Node3D
 
 

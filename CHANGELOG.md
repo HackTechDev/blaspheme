@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Gerbes de sang (2026-11-16)
+
+- Chaque coup de Croc qui porte fait jaillir une gerbe de sang de l'ennemi, dans le sens du coup : un jet de gouttes, une bruine de gouttelettes et quelques gros caillots qui retombent, du sang vif au sang sombre. Plus forte pour un coup lourd ou un contre, plus encore pour un coup fatal, et la plus forte pour une exécution (jaillie plus bas, l'ennemi est à genoux).
+- L'onde du Psaume ne fait pas saigner (ce n'est pas une lame).
+- 2 tests (157 en tout).
+
 ## Bulles d'aide du niveau d'initiation (2026-11-16)
 
 - La chapelle affiche des bulles d'aide (cartouche sombre bordé de laiton, touches dessinées en touches de clavier) qui apparaissent en fondu devant chaque obstacle : marcher, courir et profondeur au départ ; ranger le Croc puis enjamber (marche, sarcophage, bord du chœur) ; escalader le grand mur ; en descendre ; roulade sous le passage bas ; se pendre au bord de la fosse ; sauter et se hisser sur les plateformes.

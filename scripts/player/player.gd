@@ -1048,6 +1048,7 @@ func _strike() -> void:
 			dir = signf(target.global_position.x - global_position.x)
 		var hit := Hit.make(a.damage, dir, a.knockback, self, a.heavy)
 		hit.counter = _attack_kind == ATTACK_COUNTER
+		hit.blade = _attack_kind != ATTACK_PSALM
 		if target.call(&"take_hit", hit):
 			landed = true
 			hit_target.emit(target)
@@ -1245,6 +1246,7 @@ func _strike_execution() -> void:
 		return
 	var hit := Hit.make(0.0, facing, 1.0, self, true)
 	hit.execution = true
+	hit.blade = true
 	if victim.take_hit(hit):
 		add_extase(stats.extase_per_execution)
 		executed.emit(victim)

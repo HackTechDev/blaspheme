@@ -43,6 +43,8 @@ const LANE := 0.3
 const MIN_GAP := 0.8
 ## Recul quand son attaque est parée (m/s, vers l'arrière).
 const PARRIED_PUSH := 2.5
+## Hauteur (au-dessus des pieds) d'où jaillit le sang d'un coup de lame.
+const BLEED_HEIGHT := 1.15
 
 @export var stats: EnemyStats
 ## 1 vers la droite (+X), -1 vers la gauche.
@@ -469,6 +471,29 @@ func _on_parried() -> void:
 ## d'exécution). Résistance aux coups légers pendant ses attaques
 ## (`hyper_armor`) ; un contre l'étourdit ; étourdi, il ne recule plus.
 func take_hit(hit: Hit) -> bool:
+	var landed := _receive_hit(hit)
+	if landed and hit.blade:
+		_bleed(hit)
+	return landed
+
+
+## Gerbe de sang d'un coup de lame, depuis la poitrine (le bas du corps pour
+## une exécution, l'ennemi est à genoux), plus forte pour un coup lourd, un
+## coup fatal ou une exécution.
+func _bleed(hit: Hit) -> void:
+	var power := 1.0
+	if hit.execution:
+		power = 2.2
+	elif is_dead():
+		power = 1.7
+	elif hit.heavy or hit.counter:
+		power = 1.4
+	var height := BLEED_HEIGHT * (0.6 if hit.execution else 1.0)
+	var at := global_position + Vector3(-hit.direction * 0.15, height, 0.0)
+	BloodSpray.spawn(get_parent(), at, hit.direction, power)
+
+
+func _receive_hit(hit: Hit) -> bool:
 	if state == State.DEAD:
 		return false
 	if state == State.EXECUTED and not hit.execution:
