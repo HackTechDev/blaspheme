@@ -189,7 +189,9 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
 	velocity.y = maxf(velocity.y - GRAVITY * delta, -MAX_FALL)
 	if state != State.CHASE:
-		velocity.z = move_toward(velocity.z, 0.0, stats.accel * delta)
+		# Ne suit plus en profondeur : s'arrête aussi sec qu'il a démarré
+		# (sinon il glisse hors de la ligne pendant son annonce).
+		velocity.z = move_toward(velocity.z, 0.0, _depth_accel() * delta)
 	move_and_slide()
 	position.z = clampf(position.z, _depth_min, _depth_max)
 	_update_visual(delta)
@@ -302,11 +304,22 @@ func _update_chase(delta: float) -> void:
 		_brake(delta)
 
 
-## Se décale en profondeur vers la ligne du héros (plus lentement que de
-## côté).
+## Se décale en profondeur vers la ligne du héros, aussi vite que lui.
 func _follow_depth(dz: float, delta: float) -> void:
-	var speed := clampf(dz * 4.0, -1.0, 1.0) * stats.chase_speed * stats.depth_speed_ratio
-	velocity.z = move_toward(velocity.z, speed, stats.accel * delta)
+	# Aussi vite que le héros en profondeur (à son allure, avec son
+	# accélération) : on ne sème pas un ennemi en se décalant ; seul le
+	# décalage pendant son annonce, où il ne suit plus, esquive.
+	var top := target.move_speed() if target != null else stats.chase_speed
+	var speed := clampf(dz * 4.0, -1.0, 1.0) * top * stats.depth_speed_ratio
+	velocity.z = move_toward(velocity.z, speed, _depth_accel() * delta)
+
+
+## Accélération en profondeur : celle du héros au sol (ou la sienne si elle
+## est plus forte, ou sans héros).
+func _depth_accel() -> float:
+	if target != null and is_instance_valid(target):
+		return maxf(stats.accel, target.stats.ground_accel)
+	return stats.accel
 
 
 ## Distance où il cesse d'avancer : portée de son attaque de près la plus

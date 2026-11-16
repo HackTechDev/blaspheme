@@ -19,8 +19,9 @@ extends Resource
 @export var chase_speed: float = 1.4
 @export var accel: float = 8.0
 ## Vitesse en profondeur (pour se mettre sur la ligne du héros), en part de
-## `chase_speed`.
-@export var depth_speed_ratio: float = 0.6
+## l'allure du héros (de `chase_speed` sans héros en vue) : 1, aussi vite que
+## lui.
+@export var depth_speed_ratio: float = 1.0
 ## Patrouille de part et d'autre du point de départ, avec une pause à chaque
 ## demi-tour.
 @export var patrol_range: float = 2.5

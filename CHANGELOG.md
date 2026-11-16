@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Profondeur à pleine vitesse (2026-11-16)
+
+- Le héros va vers le fond et vers l'avant (flèches haut / bas) aussi vite que vers la gauche ou la droite, en marche comme en course (au lieu de 60 % de cette vitesse).
+- Les ennemis en poursuite suivent le héros en profondeur aussi vite que lui (à son allure, marche ou course, et avec son accélération) : on ne les sème plus en se décalant. Ils s'arrêtent net en profondeur quand ils préparent une attaque : se décaler pendant leur annonce esquive toujours.
+- 1 test (158 en tout).
+
 ## Gerbes de sang (2026-11-16)
 
 - Chaque coup de Croc qui porte fait jaillir une gerbe de sang de l'ennemi, dans le sens du coup : un jet de gouttes, une bruine de gouttelettes et quelques gros caillots qui retombent, du sang vif au sang sombre. Plus forte pour un coup lourd ou un contre, plus encore pour un coup fatal, et la plus forte pour une exécution (jaillie plus bas, l'ennemi est à genoux).

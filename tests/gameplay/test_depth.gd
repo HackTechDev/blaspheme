@@ -12,7 +12,7 @@ func test_moves_in_depth_without_turning() -> void:
 	await frames(20)
 	assert_lt(player.global_position.z, -0.5, "vers le fond")
 	assert_eq(player.facing, facing, "toujours de profil")
-	assert_lt(absf(player.velocity.z), player.stats.run_speed * player.stats.depth_speed_ratio + 0.01, "plus lent que de côté")
+	assert_almost_eq(absf(player.velocity.z), player.move_speed(), 0.01, "aussi vite que de côté")
 	await frames(120)
 	assert_almost_eq(player.global_position.z, room.depth_min, 0.01, "arrêté au fond")
 	player.controls.depth = 1.0
@@ -97,3 +97,25 @@ func test_keys() -> void:
 	assert_eq(keys.call(&"move_down"), [KEY_X], "descendre : X")
 	assert_eq(keys.call(&"depth_back"), [KEY_UP], "vers le fond : flèche haut")
 	assert_eq(keys.call(&"depth_front"), [KEY_DOWN], "vers l'avant : flèche bas")
+
+
+## En poursuite, l'ennemi suit le héros en profondeur aussi vite que lui,
+## même un Pénitent (lent de côté) face à un héros qui court.
+func test_enemy_follows_depth_as_fast_as_hero() -> void:
+	await make_room()
+	var enemy := await add_penitent(Vector3(3.5, 0.0, 0.0))
+	await settle()
+	player.running = true
+	await frames_until(func() -> bool: return enemy.state == Enemy.State.CHASE, 120)
+	enemy.stats = enemy.stats.duplicate()
+	enemy.stats.attacks = []
+	player.controls.depth = -1.0
+	var max_gap := 0.0
+	var top_speed := 0.0
+	for i in 40:
+		await frames(1)
+		max_gap = maxf(max_gap, absf(enemy.global_position.z - player.global_position.z))
+		top_speed = maxf(top_speed, absf(enemy.velocity.z))
+	assert_lt(player.global_position.z, -1.5, "le héros a couru vers le fond")
+	assert_lt(max_gap, 0.6, "l'ennemi reste près de sa ligne")
+	assert_almost_eq(top_speed, player.move_speed(), 0.3, "à la vitesse du héros")
