@@ -19,7 +19,7 @@ Pour un changement de comportement : ajouter ou adapter un test, compléter `CHA
 G=~/JEUX/GODOT/Godot_v4.7.2-stable_linux.x86_64
 $G --path .                                          # jouer
 $G --headless --path . --quit-after 120              # vérifier le chargement, sans erreur ni avertissement
-./run_tests.sh                                       # toute la suite : 162 tests, environ 2 min 40
+./run_tests.sh                                       # toute la suite : 164 tests, environ 2 min 40
 ./run_tests.sh -gselect=test_parry.gd                # un fichier
 ./run_tests.sh -gselect=test_parry.gd -gunit_test_name=counter   # certains tests
 $G --path . tools/screenshots.tscn -- <dossier> [mode]   # captures (ouvre une fenêtre) ; modes en tête de tools/screenshots.gd
@@ -37,7 +37,7 @@ Les tests se jouent en temps réel : lancer d'abord les fichiers concernés, la 
 - **Coups** : un `Hit` passé à `take_hit(hit) -> bool` (faux s'il ne porte pas). Pas d'`Area3D` : `Hit.query_targets` fait une requête de forme. Une parade renvoie faux et marque `hit.parried`, que l'ennemi lit ensuite.
 - **Salles** : `Room` construit la géométrie par code à partir de `Rect2` du plan XY (coin **bas** gauche, en mètres) et gère la réapparition. `TestChapel` décrit la chapelle en constantes.
 - **Rendu** : `PixelRenderer` rend la scène dans un petit `SubViewport`, puis l'agrandit avec une palette réduite. Une couleur absente de la palette est ramenée à la plus proche : vérifier toute nouvelle teinte par une capture.
-- **Autoloads** : `EventBus` (événements transverses seulement) et `Sfx` (sons synthétisés par code). Aucun fichier de son, de texture ou de modèle : tout est généré.
+- **Autoloads** : `EventBus` (événements transverses seulement), `Sfx` (sons synthétisés par code) et `UiFont` (ajoute les flèches à la police par défaut). Aucun fichier de son, de texture ou de modèle : tout est généré ; seule exception, la police des flèches dans `assets/fonts/`.
 
 ## Réglages
 

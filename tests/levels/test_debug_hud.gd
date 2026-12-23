@@ -86,6 +86,15 @@ func test_help_text_does_not_overlap_hud() -> void:
 	assert_lt(help_end.y, PlayerHud.BAR_POSITION.y, "l'aide ne couvre pas la barre de vie")
 
 
+## Tous les caractères de l'aide viennent des polices du jeu, sans compter sur
+## celles du système : la version Web n'en a pas.
+func test_help_characters_are_in_game_fonts() -> void:
+	var help := _hud().get_node(^"Help") as Label
+	var font := help.get_theme_font(&"font")
+	for c in help.text.replace("\n", "") + "←→↑↓·":
+		assert_true(font.has_char(c.unicode_at(0)), "« %s » dans la police" % c)
+
+
 ## « Recommencer » ne recharge que la salle en cours (ici, la salle de test
 ## n'est pas la scène principale : rien ne se passe).
 func test_restart_button_is_safe_outside_main_scene() -> void:

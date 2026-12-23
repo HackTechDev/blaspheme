@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Flèches sur le Web, sang au bon endroit (2026-12-24)
+
+- Correction : dans la version Web, les flèches de l'aide à l'écran et des bulles s'affichaient comme des carrés. Le jeu embarque maintenant ces quatre signes (`assets/fonts/noto_fleches.ttf`).
+- Correction : à chaque coup de Croc, une seconde gerbe de sang jaillissait de l'origine de la salle.
+- 2 tests (164 en tout).
+
 ## Export Linux (2026-12-24)
 
 - `./export_linux.sh` exporte le jeu en un seul exécutable, `build/linux/blaspheme.x86_64` (options `--run`, `--archive`, `--debug`) ; préréglage « Linux » dans `export_presets.cfg`.

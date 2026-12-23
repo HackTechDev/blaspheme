@@ -21,8 +21,11 @@ static func spawn(parent: Node, at: Vector3, dir: float, power: float = 1.0) -> 
 	var spray := BloodSpray.new()
 	spray.direction = signf(dir) if dir != 0.0 else 1.0
 	spray.strength = power
+	# Placée avant d'entrer dans la scène : les gouttes partent dès l'ajout, et
+	# jaillissaient sinon aussi de l'origine de la salle.
+	var parent_3d := parent as Node3D
+	spray.position = parent_3d.to_local(at) if parent_3d != null else at
 	parent.add_child(spray)
-	spray.global_position = at
 	return spray
 
 

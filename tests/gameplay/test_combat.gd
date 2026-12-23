@@ -208,6 +208,19 @@ func test_croc_hit_sprays_blood() -> void:
 	assert_eq(get_tree().get_nodes_in_group(BloodSpray.GROUP).size(), 0, "disparue une fois retombée")
 
 
+## La gerbe est déjà à sa place quand elle entre dans la scène : sinon des
+## gouttes partent aussi de l'origine de la salle.
+func test_blood_starts_at_the_wound() -> void:
+	await make_room()
+	room.position = Vector3(3.0, 0.0, 0.0)
+	var at := Vector3(10.0, 1.2, 0.5)
+	var entered: Array[Vector3] = []
+	room.child_entered_tree.connect(func(node: Node) -> void: entered.append((node as Node3D).global_position))
+	BloodSpray.spawn(room, at, 1.0)
+	assert_eq(entered.size(), 1)
+	assert_almost_eq(entered[0], at, Vector3.ONE * 0.001)
+
+
 ## L'onde du Psaume n'est pas une lame : pas de sang.
 func test_psalm_does_not_spray_blood() -> void:
 	await make_room([], [], Vector3(0.0, 0.0, 0.0))
