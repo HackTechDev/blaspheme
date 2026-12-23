@@ -13,7 +13,7 @@ Pour un changement de comportement : ajouter ou adapter un test, compléter `CHA
 
 ## Commandes
 
-`godot` n'est pas dans le PATH ; exécutable : `~/JEUX/GODOT/Godot_v4.7.2-stable_linux.x86_64` (`run_tests.sh` et `export_web.sh` le trouvent seuls, ou par la variable `GODOT`).
+`godot` n'est pas dans le PATH ; exécutable : `~/JEUX/GODOT/Godot_v4.7.2-stable_linux.x86_64` (`run_tests.sh`, `export_linux.sh` et `export_web.sh` le trouvent seuls, ou par la variable `GODOT`).
 
 ```sh
 G=~/JEUX/GODOT/Godot_v4.7.2-stable_linux.x86_64
@@ -24,6 +24,7 @@ $G --headless --path . --quit-after 120              # vérifier le chargement, 
 ./run_tests.sh -gselect=test_parry.gd -gunit_test_name=counter   # certains tests
 $G --path . tools/screenshots.tscn -- <dossier> [mode]   # captures (ouvre une fenêtre) ; modes en tête de tools/screenshots.gd
 $G --headless --path . --script res://tools/make_enemy_data.gd   # réécrit data/enemies/*.tres
+./export_linux.sh --run                              # export Linux dans build/linux/ (ignoré par git)
 ./export_web.sh --serve                              # export Web dans build/web/ (ignoré par git)
 ```
 

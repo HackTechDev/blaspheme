@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Export Linux (2026-12-24)
+
+- `./export_linux.sh` exporte le jeu en un seul exécutable, `build/linux/blaspheme.x86_64` (options `--run`, `--archive`, `--debug`) ; préréglage « Linux » dans `export_presets.cfg`.
+
 ## Héros plus lisible dans le noir (2026-12-24)
 
 - Le manteau, le cuir, les bandages et les ferrures du Captif sont éclaircis (toujours rouge sang) : en lumière normale, le rendu pixel les ramenait au noir et le héros se confondait avec le décor.

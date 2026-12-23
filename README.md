@@ -67,6 +67,10 @@ Les touches sont définies par position physique : sur un clavier QWERTY, Q, A e
 - `tests/gameplay/` : déplacements et combat joués dans des salles construites pour chaque test (`RoomTest`), dont un combat complet contre un Pénitent (`test_full_fight.gd`), la parade (`test_parry.gd`) et chaque ennemi.
 - `tests/levels/` : chargement de la salle d'essai, caméra, interfaces, rendu pixel-art.
 
+## Export Linux
+
+`./export_linux.sh` (voir `--help`) crée un exécutable unique, `build/linux/blaspheme.x86_64` ; `--run` le lance ensuite, `--archive` crée aussi un `.tar.gz`.
+
 ## Export Web
 
 `./export_web.sh` (voir `--help`), comme pour *Commando*. Le Web utilise le rendu Compatibilité : pas de brouillard volumétrique ni de SSAO.
