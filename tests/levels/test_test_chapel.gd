@@ -80,6 +80,24 @@ func test_player_hud_shows_health_and_fades_on_death() -> void:
 	assert_gt(hud.fade.color.a, 0.95, "fondu au noir")
 
 
+## Le héros a ses propres lumières (face et contre-jour), qui n'éclairent ni
+## le décor ni les ennemis (calque de rendu 1).
+func test_hero_lights_only_light_the_hero() -> void:
+	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	get_tree().root.add_child(level)
+	var model := level.player.get_node(^"Visual/Model") as CaptiveModel
+	for light_name: String in ["CharacterLight", "RimLight"]:
+		var light := level.player.get_node(light_name) as OmniLight3D
+		assert_eq(light.light_cull_mask & 1, 0, "%s n'éclaire pas le décor" % light_name)
+		assert_ne(light.light_cull_mask & model.render_layers, 0, "%s éclaire le héros" % light_name)
+	assert_lt((level.player.get_node(^"RimLight") as Node3D).position.z, 0.0, "contre-jour derrière le héros")
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		for mesh in node.find_children("*", "MeshInstance3D", true, false):
+			if (mesh as MeshInstance3D).layers & 2 != 0:
+				fail_test("un ennemi est sur le calque du héros")
+				return
+
+
 ## Le jeu tourne 30 % plus vite dans la chapelle, et revient à la normale
 ## quand elle est déchargée (les autres salles et les tests n'en héritent pas).
 func test_game_speed_applies_and_resets() -> void:

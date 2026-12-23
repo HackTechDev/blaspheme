@@ -32,12 +32,22 @@ disabled = true
 [node name="CharacterLight" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 2.0)
 light_color = Color(0.85, 0.82, 0.8, 1)
-light_energy = 1.0
+light_energy = 1.6
 light_cull_mask = 4294967294
 light_volumetric_fog_energy = 0.0
 light_specular = 0.3
 omni_range = 3.8
 omni_attenuation = 1.6
+
+[node name="RimLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, -1.5)
+light_color = Color(0.6, 0.7, 1, 1)
+light_energy = 3.0
+light_cull_mask = 4294967294
+light_volumetric_fog_energy = 0.0
+light_specular = 0.6
+omni_range = 4.5
+omni_attenuation = 1.0
 
 [node name="Visual" type="Node3D" parent="."]
 

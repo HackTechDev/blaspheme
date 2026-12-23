@@ -143,12 +143,12 @@ const RECOVER_LEAN: Array[float] = [-0.3, -0.6, -0.4, -0.1]
 
 ## Palette rouge sang : manteau sang séché, cuir sang-de-bœuf, bandages
 ## imbibés, ferrures cuivrées ; peau pâle et lame d'acier pour le contraste.
-@export var coat_color := Color(0.2, 0.0, 0.022)
-@export var leather_color := Color(0.15, 0.02, 0.025)
+@export var coat_color := Color(0.42, 0.035, 0.06)
+@export var leather_color := Color(0.33, 0.06, 0.06)
 @export var skin_color := Color(0.8, 0.68, 0.63)
-@export var iron_color := Color(0.32, 0.25, 0.26)
+@export var iron_color := Color(0.42, 0.36, 0.38)
 @export var brass_color := Color(0.45, 0.13, 0.08)
-@export var bandage_color := Color(0.3, 0.05, 0.06)
+@export var bandage_color := Color(0.5, 0.14, 0.13)
 @export var blood_color := Color(0.45, 0.0, 0.02)
 ## Lueur des yeux derrière la cage.
 @export var eye_color := Color(1.0, 0.16, 0.1)

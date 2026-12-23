@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Héros plus lisible dans le noir (2026-12-24)
+
+- Le manteau, le cuir, les bandages et les ferrures du Captif sont éclaircis (toujours rouge sang) : en lumière normale, le rendu pixel les ramenait au noir et le héros se confondait avec le décor.
+- Lumière du héros renforcée, et contre-jour froid au-dessus et derrière lui qui détache la tête et les épaules. Ces lumières n'éclairent que lui : l'ambiance de la chapelle ne change pas.
+- 1 test (162 en tout).
+
 ## Aide à l'écran dégagée des boutons (2026-12-24)
 
 - Correction : la première ligne de l'aide des commandes passait sous le bouton « Lumière ». Les quatre lignes sont réparties autrement et tiennent à gauche des boutons ; la note sur le passage bas est raccourcie (la bulle d'aide la complète).
