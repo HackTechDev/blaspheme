@@ -68,6 +68,24 @@ func test_status_shows_gait_and_weapon() -> void:
 	assert_eq(hud.status_label.text, "Course · Croc sur le côté")
 
 
+## L'aide des commandes tient à gauche des boutons, même quand leurs textes
+## sont les plus longs, et au-dessus de la barre de vie (à la largeur de
+## référence, la plus petite possible avec l'étirement `expand`).
+func test_help_text_does_not_overlap_hud() -> void:
+	var hud := _hud()
+	var width: float = ProjectSettings.get_setting("display/window/size/viewport_width")
+	level.set_light_level(2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(hud.light_button.text, "Lumière : maximale")
+	var help := hud.get_node(^"Help") as Label
+	var help_end := help.position + help.get_combined_minimum_size()
+	var bar := hud.get_node(^"Buttons") as HBoxContainer
+	var buttons_left := width + bar.offset_right - bar.get_combined_minimum_size().x
+	assert_lt(help_end.x, buttons_left, "l'aide ne passe pas sous les boutons")
+	assert_lt(help_end.y, PlayerHud.BAR_POSITION.y, "l'aide ne couvre pas la barre de vie")
+
+
 ## « Recommencer » ne recharge que la salle en cours (ici, la salle de test
 ## n'est pas la scène principale : rien ne se passe).
 func test_restart_button_is_safe_outside_main_scene() -> void:

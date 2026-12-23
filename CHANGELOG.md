@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Aide à l'écran dégagée des boutons (2026-12-24)
+
+- Correction : la première ligne de l'aide des commandes passait sous le bouton « Lumière ». Les quatre lignes sont réparties autrement et tiennent à gauche des boutons ; la note sur le passage bas est raccourcie (la bulle d'aide la complète).
+- 1 test (161 en tout).
+
 ## Coup reçu en roulant sous un passage bas (2026-12-24)
 
 - Correction : le héros gardait sa collision basse (0,9 m) après un coup reçu pendant une roulade sous un plafond bas, même une fois sorti et debout. À la fin du recul, il se relève s'il en a la place ; sinon la roulade reprend jusqu'à la sortie.
