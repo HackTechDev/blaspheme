@@ -1112,6 +1112,15 @@ func _update_hurt(delta: float) -> void:
 	_update_platform_mask()
 	move_and_slide()
 	if _hurt_t >= stats.hurt_time and (is_on_floor() or _hurt_t >= stats.hurt_time * 2.0):
+		if not _low_shape.disabled:
+			# Touché en roulant sous un plafond bas : il se relève s'il a la
+			# place, sinon la roulade reprend (sans invulnérabilité) jusqu'à
+			# la sortie.
+			if not _can_stand():
+				state = State.ROLL
+				_roll_t = stats.roll_time
+				return
+			_set_low(false)
 		state = State.GROUND if is_on_floor() else State.AIR
 		if state == State.GROUND:
 			_coyote = stats.coyote_time

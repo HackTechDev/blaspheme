@@ -50,6 +50,51 @@ func test_roll_under_low_ceiling() -> void:
 	assert_true(player.is_grounded())
 
 
+## Touché sous le passage bas, le héros ne peut pas se relever sur place : la
+## roulade reprend jusqu'à la sortie, puis il retrouve sa collision debout.
+func test_hit_while_rolling_under_low_ceiling() -> void:
+	var low := Rect2(2.0, 1.1, 8.0, 4.0)
+	await make_room([low])
+	await settle()
+	player.controls.move.x = 1.0
+	await press_dodge()
+	await frames_until(func() -> bool: return player.global_position.x > 4.5, 180)
+	assert_eq(player.state, Player.State.ROLL)
+	assert_true(player.take_hit(Hit.make(10.0, 1.0, 3.0)), "le coup porte sous le passage")
+	assert_eq(player.state, Player.State.HURT)
+	await frames_until(func() -> bool: return player.state != Player.State.HURT, 90)
+	assert_lt(player.global_position.x, low.end.x, "encore sous le passage")
+	assert_eq(player.state, Player.State.ROLL, "la roulade reprend")
+	await frames_until(func() -> bool: return player.state != Player.State.ROLL, 180)
+	assert_gt(player.global_position.x, low.end.x + Player.RADIUS - 0.05)
+	assert_true(player.is_grounded())
+	assert_standing_shape()
+
+
+## Repoussé hors du passage par le coup : il se relève à la fin du recul.
+func test_hit_out_of_low_ceiling_stands_up() -> void:
+	var low := Rect2(2.0, 1.1, 8.0, 4.0)
+	await make_room([low])
+	await settle()
+	player.controls.move.x = 1.0
+	await press_dodge()
+	await frames_until(func() -> bool: return player.global_position.x > 2.1, 180)
+	# Attend la fin de l'invulnérabilité de la roulade.
+	await frames_until(func() -> bool: return not player.is_invulnerable(), 60)
+	player.controls.move.x = 0.0
+	player.global_position.x = 2.1
+	assert_true(player.take_hit(Hit.make(10.0, -1.0, 8.0)))
+	await frames_until(func() -> bool: return player.state != Player.State.HURT, 90)
+	assert_lt(player.global_position.x, low.position.x, "repoussé hors du passage")
+	assert_true(player.is_grounded())
+	assert_standing_shape()
+
+
+func assert_standing_shape() -> void:
+	assert_false((player.get_node(^"StandShape") as CollisionShape3D).disabled, "collision debout active")
+	assert_true((player.get_node(^"LowShape") as CollisionShape3D).disabled, "collision basse retirée")
+
+
 func test_no_roll_in_air() -> void:
 	await make_room()
 	await settle()

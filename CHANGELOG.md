@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Coup reçu en roulant sous un passage bas (2026-12-24)
+
+- Correction : le héros gardait sa collision basse (0,9 m) après un coup reçu pendant une roulade sous un plafond bas, même une fois sorti et debout. À la fin du recul, il se relève s'il en a la place ; sinon la roulade reprend jusqu'à la sortie.
+- 2 tests (160 en tout).
+
 ## Profondeur à pleine vitesse (2026-11-16)
 
 - Le héros va vers le fond et vers l'avant (flèches haut / bas) aussi vite que vers la gauche ou la droite, en marche comme en course (au lieu de 60 % de cette vitesse).
