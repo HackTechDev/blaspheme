@@ -12,6 +12,7 @@ godot --path . tools/screenshots.tscn -- /tmp/captures   # captures d'écran de 
 godot --path . tools/screenshots.tscn -- /tmp/captures pixel   # comparaison rendu normal / pixel-art
 godot --path . tools/screenshots.tscn -- /tmp/captures combat  # attaques, Pénitent, mort du héros
 godot --path . tools/screenshots.tscn -- /tmp/captures m3      # parade, contre, exécution, Psaume, Desservant, Hiérophante
+godot --path . tools/screenshots.tscn -- /tmp/captures roll    # demi-tour en roulade sous le passage bas
 godot --headless --path . --script res://tools/make_enemy_data.gd   # réécrit data/enemies/*.tres
 ```
 
@@ -58,7 +59,7 @@ Les touches sont définies par position physique : sur un clavier QWERTY, Q, A e
 [GUT](https://github.com/bitwes/Gut) 9.7.1 (licence MIT), dans `addons/gut`.
 
 ```sh
-./run_tests.sh                                   # toute la suite (environ 30 s)
+./run_tests.sh                                   # toute la suite (environ 3 min)
 ./run_tests.sh -gdir=res://tests/unit            # tests unitaires seuls
 ./run_tests.sh -gselect=test_ledge.gd            # un fichier
 ```

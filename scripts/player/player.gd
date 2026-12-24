@@ -1042,6 +1042,9 @@ func _strike() -> void:
 	for target in Hit.query_targets(get_world_3d().direct_space_state, center, half, MASK_ENEMIES, [get_rid()]):
 		if _attack_hits.has(target):
 			continue
+		# Un mur arrête la lame ; l'onde du Psaume passe au travers.
+		if _attack_kind != ATTACK_PSALM and not Hit.reaches(get_world_3d().direct_space_state, global_position, target):
+			continue
 		_attack_hits.append(target)
 		var dir := facing
 		if _attack_kind == ATTACK_DOWN or _attack_kind == ATTACK_PSALM:
@@ -1226,7 +1229,7 @@ func find_execution_target() -> Enemy:
 	var center := global_position + Vector3(facing * reach * 0.5, 1.0, 0.0)
 	for body in Hit.query_targets(get_world_3d().direct_space_state, center, Vector3(reach * 0.5 + 0.3, 1.0, 0.15), MASK_ENEMIES, [get_rid()]):
 		var enemy := body as Enemy
-		if enemy != null and enemy.can_be_executed():
+		if enemy != null and enemy.can_be_executed() and Hit.reaches(get_world_3d().direct_space_state, global_position, enemy):
 			return enemy
 	return null
 
@@ -1310,9 +1313,13 @@ func _update_roll(delta: float) -> void:
 	if _roll_t >= stats.roll_time and input_x * _roll_dir < -DEADZONE:
 		_roll_dir = signf(input_x)
 		facing = _roll_dir
-		_snap_turn()
 	var speed := stats.roll_speed if _roll_t < stats.roll_time * 0.75 else stats.roll_speed * 0.55
-	velocity.x = _roll_dir * speed
+	if _roll_t < stats.roll_time:
+		velocity.x = _roll_dir * speed
+	else:
+		# Freine puis repart, comme un demi-tour en course : le modèle a le
+		# temps de pivoter (`_update_turn`).
+		velocity.x = move_toward(velocity.x, _roll_dir * speed, stats.turn_decel * delta)
 	velocity.y = maxf(velocity.y - stats.fall_gravity * delta, -stats.max_fall_speed)
 	_update_platform_mask()
 	move_and_slide()
@@ -1418,6 +1425,7 @@ func _update_model(delta: float) -> void:
 	_model.hanging = state == State.HANG
 	_model.climb_progress = _climb_progress() if state == State.CLIMB else -1.0
 	_model.roll_progress = fposmod(_roll_t / stats.roll_time, 1.0) if state == State.ROLL else -1.0
+	_model.roll_tucked = state == State.ROLL and not _can_stand()
 	_model.recover_progress = _recover_t / stats.recovery_time if state == State.RECOVER else -1.0
 	_model.vault_progress = minf(_vault_t, 1.0) if state == State.VAULT else -1.0
 	_model.wall_climbing = state == State.WALL

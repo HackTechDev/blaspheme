@@ -7,6 +7,12 @@ extends RefCounted
 ## parade : il marque alors le coup `parried` et renvoie faux, et l'ennemi
 ## qui l'a porté est déséquilibré.
 
+const MASK_WORLD := 1
+## Hauteurs (m, au-dessus des pieds) d'où part un coup et où il peut porter,
+## pour savoir si un mur l'arrête (`reaches`).
+const FROM_HEIGHTS: Array[float] = [0.5, 1.2]
+const TO_HEIGHTS: Array[float] = [0.3, 0.9, 1.5]
+
 var damage: float = 0.0
 ## Sens du recul selon X (+1 vers la droite, -1 vers la gauche).
 var direction: float = 1.0
@@ -55,3 +61,16 @@ static func query_targets(space: PhysicsDirectSpaceState3D, center: Vector3, hal
 		if body != null and body.has_method(&"take_hit") and not found.has(body):
 			found.append(body)
 	return found
+
+
+## Vrai si un coup parti de `feet` (pieds de l'attaquant, ou point du sol d'où
+## il jaillit) atteint `target` sans qu'un mur l'arrête. Une seule ligne
+## dégagée suffit : une marche ou un plafond bas ne protège pas une cible à
+## moitié découverte. Les plateformes n'arrêtent pas les coups.
+static func reaches(space: PhysicsDirectSpaceState3D, feet: Vector3, target: Node3D) -> bool:
+	for from in FROM_HEIGHTS:
+		for to in TO_HEIGHTS:
+			var ray := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * from, target.global_position + Vector3.UP * to, MASK_WORLD)
+			if space.intersect_ray(ray).is_empty():
+				return true
+	return false

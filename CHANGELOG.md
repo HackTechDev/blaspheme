@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## Murs qui arrêtent les coups, demi-tour en roulade adouci (2026-12-24)
+
+- Correction : les coups du héros et des ennemis passaient à travers les murs. Un mur les arrête maintenant, exécution et chaînes du Hiérophante comprises ; seule l'onde du Psaume le traverse.
+- Le demi-tour en roulade sous un passage bas pivote face à la caméra, en freinant puis repartant, au lieu de retourner le modèle d'un coup.
+- Sous un plafond bas, le héros reste en boule d'un tour à l'autre : il se dépliait à chaque tour, la tête dans le plafond.
+- Outil de captures : mode « roll ».
+- 7 tests (173 en tout).
+
 ## Demi-tour en roulade sous un passage bas (2026-12-24)
 
 - Correction : dans un passage bas sans issue, le héros roulait sans fin contre le mur. Quand la roulade se prolonge faute de place pour se relever, pousser dans l'autre sens fait maintenant demi-tour ; une roulade normale garde son sens.

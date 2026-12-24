@@ -455,6 +455,9 @@ func _strike() -> void:
 	var a := attack
 	var box := attack_box()
 	for body in Hit.query_targets(get_world_3d().direct_space_state, box.get_center(), box.size * 0.5, MASK_PLAYER, [get_rid()]):
+		# Un mur arrête le coup (celui des chaînes part du point visé).
+		if not Hit.reaches(get_world_3d().direct_space_state, target_point if a.at_target else global_position, body):
+			continue
 		var dir := facing
 		if a.at_target:
 			dir = signf(body.global_position.x - target_point.x)

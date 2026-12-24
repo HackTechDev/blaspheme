@@ -12,7 +12,8 @@ extends Node
 ## parade, contre et exécution d'un Pénitent, Psaume, Desservant (taillade,
 ## ruée) et Hiérophante (chaînes, revers), puis les trois ennemis de près ;
 ## avec « depth » : le héros au fond, au milieu et devant ; avec « hints » :
-## les bulles d'aide devant chaque obstacle du parcours et en combat.
+## les bulles d'aide devant chaque obstacle du parcours et en combat ; avec
+## « roll » : demi-tour en roulade sous le passage bas.
 
 var level: TestChapel
 var out_dir := "user://screenshots"
@@ -62,6 +63,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if mode == "hints":
 		_hints_sequence()
+		return
+	if mode == "roll":
+		_roll_sequence()
 		return
 	if mode == "depth":
 		_depth_sequence()
@@ -163,6 +167,32 @@ func _turn_sequence() -> void:
 	if frame >= 78 and frame <= 106 and frame % 2 == 0:
 		_shot("turn_%03d" % frame)
 	if frame == 110:
+		get_tree().quit()
+
+
+## Gros plan : roulade sous le passage bas, demi-tour à l'image 62.
+func _roll_sequence() -> void:
+	var p := level.player
+	var c := p.controls
+	if frame == 2:
+		level.camera.distance = 5.0
+		level.camera.elevation = 0.4
+		level.camera.height = 0.7
+		level.camera.look_ahead = 0.0
+		level.camera.follow_rate = 30.0
+		level.set_light_level(2)
+		p.teleport(Vector3(22.8, 0.05, 0.0), 1.0)
+		level.camera.snap()
+	if frame == 30:
+		c.move.x = 1.0
+		c.dodge = true
+	if frame == 31:
+		c.dodge = false
+	if frame == 62:
+		c.move.x = -1.0
+	if frame >= 58 and frame <= 88 and frame % 2 == 0:
+		_shot("roll_%03d" % frame)
+	if frame == 90:
 		get_tree().quit()
 
 

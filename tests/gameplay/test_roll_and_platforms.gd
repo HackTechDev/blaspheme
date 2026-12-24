@@ -111,6 +111,47 @@ func test_roll_turns_back_in_low_dead_end() -> void:
 	assert_standing_shape()
 
 
+## À l'écran, ce demi-tour pivote face à la caméra au lieu de retourner le
+## modèle d'un coup, et la vitesse s'inverse en freinant.
+func test_low_roll_turn_is_smooth() -> void:
+	await make_room([Rect2(2.0, 1.1, 12.0, 4.0)])
+	await settle()
+	player.controls.move.x = 1.0
+	await press_dodge()
+	await frames(40)
+	assert_eq(player.state, Player.State.ROLL)
+	player.controls.move.x = -1.0
+	var visual := player.get_node(^"Visual") as Node3D
+	var yaw := visual.rotation.y
+	var speed := player.velocity.x
+	var faced_camera := false
+	for i in 30:
+		await frames(1)
+		assert_lt(absf(visual.rotation.y - yaw), 0.6, "pas de saut d'orientation")
+		assert_lt(absf(player.velocity.x - speed), 1.0, "pas de saut de vitesse")
+		yaw = visual.rotation.y
+		speed = player.velocity.x
+		faced_camera = faced_camera or absf(yaw - PI) < 0.1
+	assert_true(faced_camera, "passe face à la caméra")
+	assert_almost_eq(yaw, PI / 2.0, 0.01, "tourné vers la gauche")
+	assert_lt(speed, -3.0)
+
+
+## Sous le plafond, le modèle reste en boule ; à l'air libre, il se déplie.
+func test_model_stays_tucked_under_low_ceiling() -> void:
+	await make_room([Rect2(2.0, 1.1, 5.0, 4.0)])
+	await settle()
+	var model := player.get_node(^"Visual/Model") as CaptiveModel
+	player.controls.move.x = 1.0
+	await press_dodge()
+	await frames(2)
+	assert_false(model.roll_tucked, "pas encore sous le passage")
+	await frames_until(func() -> bool: return player.global_position.x > 4.0, 120)
+	assert_true(model.roll_tucked)
+	await frames_until(func() -> bool: return player.state != Player.State.ROLL, 180)
+	assert_false(model.roll_tucked)
+
+
 ## Le demi-tour est réservé à la roulade prolongée : une esquive garde son sens.
 func test_normal_roll_keeps_its_direction() -> void:
 	await make_room()

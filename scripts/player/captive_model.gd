@@ -184,6 +184,9 @@ var ledge: Vector3 = Vector3(0.0, 1.95, -0.32)
 ## après une réception lourde ; négatif hors de ces actions.
 var climb_progress: float = -1.0
 var roll_progress: float = -1.0
+## Roulade sous un plafond bas : reste en boule d'un tour à l'autre (sinon il
+## se déplie à chaque tour et sa tête entre dans le plafond).
+var roll_tucked: bool = false
 var recover_progress: float = -1.0
 ## Avancement (0 à 1) de l'enjambement d'un obstacle ; négatif hors action.
 var vault_progress: float = -1.0
@@ -440,7 +443,7 @@ func _pose_climb(p: Pose, t: float) -> void:
 
 ## Roulade avant : groupé, un tour complet autour du centre du corps.
 func _pose_roll(p: Pose, t: float) -> void:
-	var tuck := smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.82, 1.0, t))
+	var tuck := 1.0 if roll_tucked else smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.82, 1.0, t))
 	p.direct_pitch = true
 	p.pitch = -TAU * smoothstep(0.08, 0.88, t)
 	p.pivot_y = 0.45
