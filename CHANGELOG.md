@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Mise à jour du site web (2026-12-24)
+
+- `./build_website.sh` exporte le jeu et met à jour le site voisin, `../blaspheme_website` : version jouable, archive Linux, empreinte, tailles et date (options `--no-export`, `--commit`, `--serve`).
+
 ## M4 (début) – Salles reliées, le cloître (2026-12-24)
 
 - Une porte, au bout du chœur, mène de la chapelle à une deuxième salle, le cloître (un Pénitent, un Desservant), et retour : fondu au noir, arrivée devant la porte correspondante.

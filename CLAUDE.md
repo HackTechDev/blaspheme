@@ -26,6 +26,7 @@ $G --path . tools/screenshots.tscn -- <dossier> [mode]   # captures (ouvre une f
 $G --headless --path . --script res://tools/make_enemy_data.gd   # réécrit data/enemies/*.tres
 ./export_linux.sh --run                              # export Linux dans build/linux/ (ignoré par git)
 ./export_web.sh --serve                              # export Web dans build/web/ (ignoré par git)
+./build_website.sh                                   # exporte et met à jour le site, ../blaspheme_website (--commit : le commite)
 ```
 
 Les tests se jouent en temps réel : lancer d'abord les fichiers concernés, la suite entière à la fin. `run_tests.sh` importe le projet avant les tests, ce qui enregistre les nouvelles `class_name`.

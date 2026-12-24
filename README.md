@@ -75,6 +75,10 @@ Les touches sont définies par position physique : sur un clavier QWERTY, Q, A e
 
 `./export_linux.sh` (voir `--help`) crée un exécutable unique, `build/linux/blaspheme.x86_64` ; `--run` le lance ensuite, `--archive` crée aussi un `.tar.gz`.
 
+## Site web
+
+`./build_website.sh` (voir `--help`) exporte les versions Web et Linux et met à jour le site, dans `../blaspheme_website` (ou le dossier donné par `BLASPHEME_WEBSITE`) : jeu, archive, empreinte, tailles et date. Les textes et les images du site se modifient à la main. `--serve` l'essaie en local, `--commit` le commite sans pousser, `--no-export` reprend les exports déjà faits.
+
 ## Export Web
 
 `./export_web.sh` (voir `--help`), comme pour *Commando*. Le Web utilise le rendu Compatibilité : pas de brouillard volumétrique ni de SSAO.
