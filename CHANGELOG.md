@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Demi-tour en roulade sous un passage bas (2026-12-24)
+
+- Correction : dans un passage bas sans issue, le héros roulait sans fin contre le mur. Quand la roulade se prolonge faute de place pour se relever, pousser dans l'autre sens fait maintenant demi-tour ; une roulade normale garde son sens.
+- 2 tests (166 en tout).
+
 ## Flèches sur le Web, sang au bon endroit (2026-12-24)
 
 - Correction : dans la version Web, les flèches de l'aide à l'écran et des bulles s'affichaient comme des carrés. Le jeu embarque maintenant ces quatre signes (`assets/fonts/noto_fleches.ttf`).

@@ -19,7 +19,7 @@ Pour un changement de comportement : ajouter ou adapter un test, compléter `CHA
 G=~/JEUX/GODOT/Godot_v4.7.2-stable_linux.x86_64
 $G --path .                                          # jouer
 $G --headless --path . --quit-after 120              # vérifier le chargement, sans erreur ni avertissement
-./run_tests.sh                                       # toute la suite : 164 tests, environ 2 min 40
+./run_tests.sh                                       # toute la suite : 166 tests, environ 2 min 40
 ./run_tests.sh -gselect=test_parry.gd                # un fichier
 ./run_tests.sh -gselect=test_parry.gd -gunit_test_name=counter   # certains tests
 $G --path . tools/screenshots.tscn -- <dossier> [mode]   # captures (ouvre une fenêtre) ; modes en tête de tools/screenshots.gd

@@ -90,6 +90,40 @@ func test_hit_out_of_low_ceiling_stands_up() -> void:
 	assert_standing_shape()
 
 
+## Passage bas sans issue : la roulade bute au fond, mais pousser dans l'autre
+## sens fait demi-tour et le héros ressort debout par l'entrée.
+func test_roll_turns_back_in_low_dead_end() -> void:
+	var low := Rect2(2.0, 1.1, 6.0, 4.0)
+	var end_wall := Rect2(8.0, 0.0, 1.0, 5.0)
+	await make_room([low, end_wall])
+	await settle()
+	player.controls.move.x = 1.0
+	await press_dodge()
+	await frames(120)
+	assert_gt(player.global_position.x, 7.5, "arrivé au fond")
+	assert_eq(player.state, Player.State.ROLL, "pas la place de se relever")
+	player.controls.move.x = -1.0
+	await frames(2)
+	assert_eq(player.facing, -1.0, "demi-tour")
+	assert_gt(await frames_until(func() -> bool: return player.state != Player.State.ROLL, 180), -1, "il ressort")
+	assert_lt(player.global_position.x, low.position.x - Player.RADIUS + 0.05)
+	assert_true(player.is_grounded())
+	assert_standing_shape()
+
+
+## Le demi-tour est réservé à la roulade prolongée : une esquive garde son sens.
+func test_normal_roll_keeps_its_direction() -> void:
+	await make_room()
+	await settle()
+	player.controls.move.x = 1.0
+	await press_dodge()
+	player.controls.move.x = -1.0
+	await frames(20)
+	assert_eq(player.state, Player.State.ROLL)
+	assert_eq(player.facing, 1.0)
+	assert_gt(player.velocity.x, 0.0)
+
+
 func assert_standing_shape() -> void:
 	assert_false((player.get_node(^"StandShape") as CollisionShape3D).disabled, "collision debout active")
 	assert_true((player.get_node(^"LowShape") as CollisionShape3D).disabled, "collision basse retirée")

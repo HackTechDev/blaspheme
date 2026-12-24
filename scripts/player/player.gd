@@ -1304,6 +1304,13 @@ func _start_roll(input_x: float) -> void:
 
 func _update_roll(delta: float) -> void:
 	_roll_t += delta
+	# Roulade prolongée sous un plafond bas : pousser dans l'autre sens fait
+	# demi-tour, sinon un passage sans issue retiendrait le héros sans fin.
+	var input_x := controls.move.x
+	if _roll_t >= stats.roll_time and input_x * _roll_dir < -DEADZONE:
+		_roll_dir = signf(input_x)
+		facing = _roll_dir
+		_snap_turn()
 	var speed := stats.roll_speed if _roll_t < stats.roll_time * 0.75 else stats.roll_speed * 0.55
 	velocity.x = _roll_dir * speed
 	velocity.y = maxf(velocity.y - stats.fall_gravity * delta, -stats.max_fall_speed)
