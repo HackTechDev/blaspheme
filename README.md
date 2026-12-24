@@ -6,13 +6,14 @@ Voir `CAHIER_DES_CHARGES.md` pour la vision, l'univers et les jalons, `DECISIONS
 ## Lancement
 
 ```sh
-godot --path .                                   # salle d'essai (chapelle)
+godot --path .                                   # jouer (départ dans la chapelle)
 godot --headless --path . --quit-after 120       # vérification sans affichage
 godot --path . tools/screenshots.tscn -- /tmp/captures   # captures d'écran de la salle d'essai
 godot --path . tools/screenshots.tscn -- /tmp/captures pixel   # comparaison rendu normal / pixel-art
 godot --path . tools/screenshots.tscn -- /tmp/captures combat  # attaques, Pénitent, mort du héros
 godot --path . tools/screenshots.tscn -- /tmp/captures m3      # parade, contre, exécution, Psaume, Desservant, Hiérophante
 godot --path . tools/screenshots.tscn -- /tmp/captures roll    # demi-tour en roulade sous le passage bas
+godot --path . tools/screenshots.tscn -- /tmp/captures rooms   # porte de la chapelle et cloître
 godot --headless --path . --script res://tools/make_enemy_data.gd   # réécrit data/enemies/*.tres
 ```
 
@@ -46,11 +47,13 @@ Combat : la barre de vie est en haut à gauche, la jauge d'Extase dessous (elle 
 - Desservant (crypte) : rapide et fragile ; taillade au scalpel de près (orangé), ruée crochet en avant de plus loin (rouge).
 - Hiérophante (chœur) : garde ses distances ; un signe rouge s'allume au sol sous le héros, puis des chaînes en jaillissent (rouge) ; de près, revers de la main (orangé).
 
-À la mort, le héros réapparaît au départ et les ennemis reviennent (l'Extase est gardée).
+À la mort, le héros réapparaît à l'entrée de la salle et tous les ennemis reviennent (l'Extase est gardée).
+
+Salles : au bout du chœur de la chapelle, à droite, une porte mène au cloître ; il suffit d'y marcher. Les ennemis vaincus ne reviennent pas quand on change de salle.
 
 Niveau d'initiation : des bulles d'aide indiquent les touches devant chaque obstacle et en combat.
 
-Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; la salle démarre en rendu pixel 540 et en lumière normale ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale) ; le bouton « Recommencer » recharge la salle (héros, ennemis et réglages remis à zéro) ; le bouton « Rendu » essaie un rendu pixel-art (normal, puis pixel 540, 360, 270, 180, 135 et 90 : hauteur de l'image en pixels, plus elle est petite plus les pixels sont gros).
+Mise au point : l'allure et la position du Croc s'affichent en haut à droite ; la salle démarre en rendu pixel 540 et en lumière normale ; le bouton « Lumière » (en haut à droite) fait défiler trois niveaux d'éclairage (normale, forte, maximale) ; le bouton « Recommencer » recommence la partie dans la chapelle (héros, ennemis et réglages remis à zéro) ; le bouton « Rendu » essaie un rendu pixel-art (normal, puis pixel 540, 360, 270, 180, 135 et 90 : hauteur de l'image en pixels, plus elle est petite plus les pixels sont gros).
 
 Les touches sont définies par position physique : sur un clavier QWERTY, Q, A et Z deviennent A, Q et W (S et X ne changent pas).
 

@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Interface de mise au point : aide des commandes, état du héros (allure,
 ## Croc), bouton « Lumière » (fait défiler les niveaux d'éclairage de la
 ## salle), bouton « Rendu » (normal ou pixel-art, voir `PixelRenderer`) et
-## boutons « Recommencer » (recharge la salle, pour les essais) et « Quitter » (avec confirmation, aussi sur Échap).
+## boutons « Recommencer » (nouvelle partie, pour les essais) et « Quitter » (avec confirmation, aussi sur Échap).
 ##
 ## Les boutons ne prennent pas le focus : Espace et les flèches restent au
 ## héros.
@@ -14,17 +14,17 @@ var restart_button: Button
 var quit_button: Button
 var quit_dialog: ConfirmDialog
 var status_label: Label
-var _room: Room
+var _world: World
 var _player: Player
 var _pixel: PixelRenderer
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_room = get_parent() as Room
-	if _room != null:
-		_player = _room.get_node_or_null(^"Player") as Player
-		_pixel = _room.get_node_or_null(^"PixelRenderer") as PixelRenderer
+	_world = get_parent() as World
+	if _world != null:
+		_player = _world.get_node_or_null(^"Player") as Player
+		_pixel = _world.get_node_or_null(^"PixelRenderer") as PixelRenderer
 	var bar := HBoxContainer.new()
 	bar.name = "Buttons"
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -78,11 +78,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		ask_quit()
 
 
-## Recharge la salle : héros, ennemis et caméra repartent de zéro (le rendu
+## Recharge le monde : la partie repart de zéro dans la première salle (le rendu
 ## et l'éclairage reviennent aux réglages par défaut).
 func restart() -> void:
 	get_tree().paused = false
-	if get_tree().current_scene == _room:
+	if get_tree().current_scene == _world:
 		get_tree().reload_current_scene()
 
 
@@ -91,13 +91,13 @@ func ask_quit() -> void:
 
 
 func _on_light_pressed() -> void:
-	if _room != null:
-		_room.cycle_light_level()
+	if _world != null:
+		_world.cycle_light_level()
 	_refresh_light()
 
 
 func _refresh_light() -> void:
-	var level := _room.light_level if _room != null else 0
+	var level := _world.light_level if _world != null else 0
 	light_button.text = "Lumière : %s" % Room.LIGHT_LEVEL_NAMES[level]
 
 

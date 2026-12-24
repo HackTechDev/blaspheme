@@ -2,11 +2,11 @@ extends GutTest
 ## Rendu pixel-art de la chapelle (bouton « Rendu ») : image réduite, retour
 ## au rendu normal, poses du héros image par image.
 
-var level: TestChapel
+var level: World
 
 
 func before_each() -> void:
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	get_tree().root.add_child(level)
 	level.player.controls.scripted = true
 	await get_tree().process_frame

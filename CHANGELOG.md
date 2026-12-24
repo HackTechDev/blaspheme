@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## M4 (début) – Salles reliées, le cloître (2026-12-24)
+
+- Une porte, au bout du chœur, mène de la chapelle à une deuxième salle, le cloître (un Pénitent, un Desservant), et retour : fondu au noir, arrivée devant la porte correspondante.
+- Vie, Extase, allure, Croc et lumière sont gardés d'une salle à l'autre. Les ennemis vaincus ne reviennent pas quand on repasse ; ils reviennent tous à la mort du héros, qui réapparaît à l'entrée de la salle où il est mort.
+- Code : `World` (nouvelle scène principale) possède le héros, la caméra, les interfaces, le rendu et la vitesse du jeu ; `Passage` décrit les portes ; `GameState` retient les ennemis vaincus ; `GothicRoom` reprend le décor de la chapelle pour toutes les salles.
+- Outil de captures : mode « rooms ».
+- 9 tests (182 en tout).
+
 ## Murs qui arrêtent les coups, demi-tour en roulade adouci (2026-12-24)
 
 - Correction : les coups du héros et des ennemis passaient à travers les murs. Un mur les arrête maintenant, exécution et chaînes du Hiérophante comprises ; seule l'onde du Psaume le traverse.

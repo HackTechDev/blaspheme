@@ -1,39 +1,6 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/levels/test_chapel.gd" id="1"]
-[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://scenes/camera/side_camera.tscn" id="3"]
-[ext_resource type="Script" path="res://scripts/ui/debug_hud.gd" id="4"]
-[ext_resource type="Script" path="res://scripts/rendering/pixel_renderer.gd" id="5"]
-[ext_resource type="Script" path="res://scripts/ui/player_hud.gd" id="6"]
 
 [node name="TestChapel" type="Node3D"]
 script = ExtResource("1")
-
-[node name="Player" parent="." instance=ExtResource("2")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.05, 0)
-
-[node name="SideCamera" parent="." instance=ExtResource("3")]
-target_path = NodePath("../Player")
-
-[node name="PixelRenderer" type="CanvasLayer" parent="."]
-script = ExtResource("5")
-start_mode = 1
-
-[node name="PlayerHud" type="CanvasLayer" parent="."]
-script = ExtResource("6")
-
-[node name="Hud" type="CanvasLayer" parent="."]
-script = ExtResource("4")
-
-[node name="Help" type="Label" parent="Hud"]
-offset_left = 24.0
-offset_top = 20.0
-offset_right = 1000.0
-offset_bottom = 140.0
-theme_override_colors/font_color = Color(0.75, 0.7, 0.62, 0.8)
-theme_override_font_sizes/font_size = 18
-text = "Q/D ou ←/→ : marcher   ↑/↓ : vers le fond / vers l'avant   C : marche/course   J : attaquer (en l'air + X : vers le bas)   A : Croc en main/sur le côté
-Espace : petit saut   Maj : roulade   S (Croc sur le côté) : enjamber, escalader, se hisser   X : descendre au rebord, le long du mur   X + Espace : traverser
-I : parer (orangé ; le rouge s'esquive)   J juste après : contre   J sur un ennemi à genoux : exécution   O : Psaume (moitié de l'Extase)   Échap : quitter
-Bloqué devant une marche ou un mur ? A pour ranger le Croc, puis S   Espace contre un mur : lâcher   Passage bas : Maj (ou L) en avançant"

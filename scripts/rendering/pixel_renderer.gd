@@ -69,7 +69,7 @@ func set_mode(value: int) -> int:
 		_disable()
 	else:
 		_enable()
-	_set_model_fps(ANIMATION_FPS if mode > 0 else 0.0)
+	refresh_models()
 	return mode
 
 
@@ -230,7 +230,9 @@ func _sync_cameras() -> void:
 	_rect.position = Vector2(-float(MARGIN) - subpixel.x, -float(MARGIN) + subpixel.y) * _scale
 
 
-func _set_model_fps(fps: float) -> void:
-	# Modèles animés (héros, ennemis) : propriété `animation_fps`.
+## Donne la cadence du mode à tous les modèles animés (héros, ennemis) ; à
+## rappeler quand des ennemis apparaissent.
+func refresh_models() -> void:
+	var fps := ANIMATION_FPS if mode > 0 else 0.0
 	for node in get_tree().get_nodes_in_group(&"pixel_animated"):
 		node.set(&"animation_fps", fps)

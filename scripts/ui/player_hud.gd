@@ -2,7 +2,7 @@ class_name PlayerHud
 extends CanvasLayer
 ## Interface du héros : barre de vie (avec la trace claire des dégâts qui
 ## s'efface), jauge d'Extase (marque du coût du Psaume), et fondu au noir à
-## la mort puis au retour à la vie.
+## la mort puis au retour à la vie, et entre deux salles (`World`).
 
 const BAR_POSITION := Vector2(24.0, 150.0)
 const BAR_SIZE := Vector2(320.0, 14.0)
@@ -36,9 +36,9 @@ func _ready() -> void:
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(fade)
-	var room := get_parent()
-	if room != null:
-		_player = room.get_node_or_null(^"Player") as Player
+	var world := get_parent()
+	if world != null:
+		_player = world.get_node_or_null(^"Player") as Player
 	if _player != null:
 		_player.health.health_changed.connect(_on_health_changed)
 		health_bar.set_value(_player.health.health, _player.health.max_health, true)
@@ -58,19 +58,21 @@ func _on_extase_changed(current: float, maximum: float) -> void:
 
 
 func _on_player_died(_p: Node3D) -> void:
-	_fade_to(1.0)
+	fade_to(1.0)
 
 
 func _on_player_respawned(_p: Node3D) -> void:
 	health_bar.set_value(_player.health.health, _player.health.max_health, true)
-	_fade_to(0.0)
+	fade_to(0.0)
 
 
-func _fade_to(alpha: float) -> void:
+## Fondu du voile noir vers l'opacité `alpha` en `time` secondes.
+func fade_to(alpha: float, time: float = FADE_TIME) -> Tween:
 	if _fade_tween != null:
 		_fade_tween.kill()
 	_fade_tween = create_tween()
-	_fade_tween.tween_property(fade, ^"color:a", alpha, FADE_TIME)
+	_fade_tween.tween_property(fade, ^"color:a", alpha, time)
+	return _fade_tween
 
 
 ## Barre de vie dessinée : cadre de fer, sang, trace des dégâts récents.

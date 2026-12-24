@@ -13,9 +13,10 @@ extends Node
 ## ruée) et Hiérophante (chaînes, revers), puis les trois ennemis de près ;
 ## avec « depth » : le héros au fond, au milieu et devant ; avec « hints » :
 ## les bulles d'aide devant chaque obstacle du parcours et en combat ; avec
-## « roll » : demi-tour en roulade sous le passage bas.
+## « roll » : demi-tour en roulade sous le passage bas ; avec « rooms » : porte de la chapelle, fondu
+## et cloître.
 
-var level: TestChapel
+var level: World
 var out_dir := "user://screenshots"
 var frame := 0
 var turn_mode := false
@@ -35,7 +36,7 @@ func _ready() -> void:
 	# plusieurs images de physique passent entre deux captures (les actions
 	# rapides, comme les attaques, sautent des étapes).
 	Engine.max_physics_steps_per_frame = 1
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	add_child(level)
 	level.player.controls.scripted = true
 
@@ -63,6 +64,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if mode == "hints":
 		_hints_sequence()
+		return
+	if mode == "rooms":
+		_rooms_sequence()
 		return
 	if mode == "roll":
 		_roll_sequence()
@@ -167,6 +171,34 @@ func _turn_sequence() -> void:
 	if frame >= 78 and frame <= 106 and frame % 2 == 0:
 		_shot("turn_%03d" % frame)
 	if frame == 110:
+		get_tree().quit()
+
+
+## Vue large : le héros sort par la porte du chœur (image 60), puis le cloître
+## par endroits.
+func _rooms_sequence() -> void:
+	var p := level.player
+	if frame == 2:
+		p.running = true
+		p.teleport(Vector3(59.0, 2.05, 0.0), 1.0)
+		level.camera.snap()
+	if frame == 50:
+		_shot("rooms_1_porte")
+		p.controls.move.x = 1.0
+	if frame > 50 and frame <= 110 and frame % 6 == 0:
+		_shot("rooms_2_passage_%03d" % frame)
+	if frame == 112:
+		p.controls.move.x = 0.0
+		for e in get_tree().get_nodes_in_group(&"enemies"):
+			(e as Enemy).set_physics_process(false)
+	var spots: Array[Vector3] = [Vector3(1.5, 0.05, 0.0), Vector3(12.0, 1.05, 0.0), Vector3(24.0, 0.05, 0.0), Vector3(32.0, 1.25, 0.0)]
+	for i in spots.size():
+		if frame == 120 + i * 30:
+			p.teleport(spots[i], 1.0)
+			level.camera.snap()
+		if frame == 145 + i * 30:
+			_shot("rooms_3_cloitre_%d" % i)
+	if frame == 240:
 		get_tree().quit()
 
 

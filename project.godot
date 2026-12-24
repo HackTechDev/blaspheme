@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Blaspheme"
-run/main_scene="res://scenes/levels/test_chapel/test_chapel.tscn"
+run/main_scene="res://scenes/world/world.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 EventBus="*res://scripts/autoload/event_bus.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 UiFont="*res://scripts/autoload/ui_font.gd"
+GameState="*res://scripts/autoload/game_state.gd"
 
 [display]
 

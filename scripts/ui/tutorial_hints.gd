@@ -31,7 +31,8 @@ var hints: Array[Hint] = []
 
 
 func _init() -> void:
-	layer = 5
+	# Sous le voile noir des fondus (`PlayerHud`, calque 2).
+	layer = 1
 
 
 func setup(p_player: Player, p_camera: Camera3D) -> void:

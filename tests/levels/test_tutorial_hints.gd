@@ -2,11 +2,11 @@ extends GutTest
 ## Bulles d'aide de la chapelle d'initiation : touches du parcours devant
 ## chaque obstacle, et du combat au-dessus du héros.
 
-var level: TestChapel
+var level: World
 
 
 func before_each() -> void:
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	get_tree().root.add_child(level)
 	level.player.controls.scripted = true
 
@@ -19,7 +19,7 @@ func after_each() -> void:
 
 func _texts() -> Array[String]:
 	var out: Array[String] = []
-	for bubble in level.hints.shown():
+	for bubble in (level.room as TestChapel).hints.shown():
 		out.append(bubble.text)
 	return out
 
@@ -69,11 +69,15 @@ func test_combat_bubble_over_hero_hides_place_bubbles() -> void:
 	assert_eq(_texts(), ["J : attaquer · I : parer"] as Array[String])
 
 
+func test_bubbles_are_under_the_fade() -> void:
+	assert_lt((level.room as TestChapel).hints.layer, (level.get_node("PlayerHud") as PlayerHud).layer)
+
+
 func test_hints_can_be_disabled() -> void:
-	var other := load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	var other := load("res://scenes/world/world.tscn").instantiate() as World
 	other.show_hints = false
 	get_tree().root.remove_child(level)
 	level.free()
 	level = other
 	get_tree().root.add_child(level)
-	assert_null(level.get_node_or_null(^"TutorialHints"))
+	assert_null(level.room.get_node_or_null(^"TutorialHints"))

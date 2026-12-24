@@ -9,8 +9,16 @@ extends Node3D
 ## regroupées dans un seul `MultiMeshInstance3D`.
 ##
 ## La salle gère aussi la réapparition du héros (`register_player`) : à sa
-## mort, effondrement, fondu au noir, retour au point de départ en pleine
-## santé, et les ennemis de la salle reviennent à leur place.
+## mort, effondrement, fondu au noir, retour à l'entrée de la salle en pleine
+## santé, et tous les ennemis reviennent (ici et dans les autres salles).
+##
+## Une salle du monde déclare ses ennemis (`enemies_layout`) et ses passages
+## (`add_passage`) ; `World` la charge, y place le héros (`enter`) et change
+## de salle quand il franchit une porte. Le héros, la caméra et l'interface
+## ne lui appartiennent pas.
+
+## Des ennemis viennent d'apparaître (à l'entrée ou à la réapparition).
+signal enemies_spawned
 
 const BACK_DEPTH := 3.0
 const FRONT_DEPTH := 1.5
@@ -50,6 +58,18 @@ const RESPAWN_FADE := 0.5
 var spawn_point := Vector3.ZERO
 var spawn_facing := 1.0
 var player_ref: Player
+## Identifiant dans `World.ROOMS` (vide pour une salle de test) : clé de la
+## mémoire des ennemis vaincus (`GameState`).
+var room_id: StringName = &""
+## Bulles d'aide, dans les salles qui en ont.
+var show_hints := true
+## Ennemis : [scène, position (pieds)] ou [scène, position, sens du regard]
+## (-1, vers la gauche, par défaut).
+var enemies_layout: Array = []
+var passages: Array[Passage] = []
+## Ennemi vivant ou mort de chaque ligne d'`enemies_layout`, null s'il était
+## déjà vaincu à l'entrée du héros.
+var _spawned: Array[Enemy] = []
 ## Temps depuis la mort du héros (négatif hors réapparition).
 var _respawn_t := -1.0
 var _faded := false
@@ -67,7 +87,65 @@ func _process(delta: float) -> void:
 		_flicker[i].light_energy = _flicker_base[i] * (0.86 + 0.08 * sin(t) + 0.06 * sin(t * 2.3 + 0.5))
 
 
+# --- Passages ---------------------------------------------------------------
+
+func add_passage(passage: Passage) -> void:
+	passages.append(passage)
+
+
+## Passage nommé `id`, null s'il n'existe pas.
+func find_passage(id: StringName) -> Passage:
+	for passage in passages:
+		if passage.id == id:
+			return passage
+	return null
+
+
+## Porte dont la zone contient `feet` (pieds du héros), sinon null.
+func door_at(feet: Vector3) -> Passage:
+	for passage in passages:
+		if passage.is_door() and passage.zone.has_point(Vector2(feet.x, feet.y)):
+			return passage
+	return null
+
+
+## Le héros entre par le passage `passage_id`, à la profondeur où il est ;
+## il y réapparaîtra s'il meurt.
+func enter(p: Player, cam: SideCamera, passage_id: StringName) -> void:
+	var passage := find_passage(passage_id)
+	if passage == null:
+		push_error("Salle « %s » : passage « %s » inconnu" % [room_id, passage_id])
+		passage = passages[0]
+	p.depth_min = depth_min
+	p.depth_max = depth_max
+	p.teleport(Vector3(passage.arrival.x, passage.arrival.y, p.global_position.z), passage.facing)
+	register_player(p)
+	spawn_enemies()
+	_on_entered(cam)
+
+
+## À compléter par la salle : le héros vient d'entrer.
+func _on_entered(_cam: SideCamera) -> void:
+	pass
+
+
 # --- Héros et ennemis ------------------------------------------------------
+
+## Fait apparaître les ennemis d'`enemies_layout` absents, sauf ceux que
+## `GameState` sait vaincus.
+func spawn_enemies() -> void:
+	_spawned.resize(enemies_layout.size())
+	for i in enemies_layout.size():
+		if _spawned[i] != null or GameState.is_defeated(room_id, i):
+			continue
+		var entry: Array = enemies_layout[i]
+		var facing: float = entry[2] if entry.size() > 2 else -1.0
+		var enemy := add_enemy(entry[0] as PackedScene, entry[1] as Vector3, facing) as Enemy
+		enemy.died.connect(GameState.record_defeat.bind(room_id, i))
+		_spawned[i] = enemy
+	enemies_spawned.emit()
+
+
 
 ## Le héros de la salle : sa position actuelle devient le point de
 ## réapparition.
@@ -107,15 +185,14 @@ func _physics_process(delta: float) -> void:
 		respawn_player()
 
 
-## Réapparition : ennemis remis en place, héros au point de départ.
+## Réapparition : ennemis remis en place, héros à l'entrée de la salle.
 func respawn_player() -> void:
+	GameState.forget_defeated()
+	spawn_enemies()
 	for enemy in get_tree().get_nodes_in_group(&"enemies"):
 		if is_ancestor_of(enemy) and enemy.has_method(&"reset"):
 			enemy.call(&"reset")
 	player_ref.respawn(spawn_point, spawn_facing)
-	var cam := get_node_or_null(^"SideCamera") as SideCamera
-	if cam != null:
-		cam.snap()
 	EventBus.player_respawned.emit(player_ref)
 
 

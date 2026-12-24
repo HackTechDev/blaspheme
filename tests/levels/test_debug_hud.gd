@@ -2,11 +2,11 @@ extends GutTest
 ## Interface de mise au point de la chapelle : boutons « Lumière » et
 ## « Quitter » (avec confirmation).
 
-var level: TestChapel
+var level: World
 
 
 func before_each() -> void:
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	get_tree().root.add_child(level)
 	level.player.controls.scripted = true
 	await get_tree().process_frame
@@ -28,7 +28,7 @@ func test_light_button_cycles_levels() -> void:
 	await get_tree().process_frame
 	assert_eq(level.light_level, 0, "lumière normale au lancement")
 	assert_eq(hud.light_button.text, "Lumière : normale")
-	var env := (level.get_node("WorldEnvironment") as WorldEnvironment).environment
+	var env := (level.room.get_node("WorldEnvironment") as WorldEnvironment).environment
 	var base := env.ambient_light_energy
 	hud.light_button.pressed.emit()
 	assert_eq(level.light_level, 1)

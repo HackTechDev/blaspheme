@@ -1,7 +1,7 @@
 extends GutTest
 ## La salle d'essai se charge, le héros s'y pose et la caméra le suit.
 
-var level: TestChapel
+var level: World
 
 
 func after_each() -> void:
@@ -11,7 +11,7 @@ func after_each() -> void:
 
 
 func test_chapel_loads_and_player_lands() -> void:
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	get_tree().root.add_child(level)
 	level.player.controls.scripted = true
 	for i in 90:
@@ -19,23 +19,23 @@ func test_chapel_loads_and_player_lands() -> void:
 	assert_true(level.player.is_grounded())
 	assert_almost_eq(level.player.global_position.y, 0.0, 0.05)
 	assert_almost_eq(level.camera.global_position.x, level.player.global_position.x, 15.0)
-	assert_eq(level.camera.bounds, level.bounds)
+	assert_eq(level.camera.bounds, level.room.bounds)
 
 
 func test_camera_stays_inside_bounds() -> void:
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	get_tree().root.add_child(level)
 	level.player.controls.scripted = true
 	level.player.controls.move.x = -1.0
 	for i in 120:
 		await get_tree().physics_frame
 	# Le héros est contre le mur gauche ; la caméra ne montre pas au-delà.
-	assert_gt(level.camera.global_position.x, level.bounds.position.x + 1.0)
+	assert_gt(level.camera.global_position.x, level.room.bounds.position.x + 1.0)
 
 
 ## Du départ, on court sans obstacle jusqu'à la marche (x = 7).
 func test_nave_can_be_crossed_on_foot() -> void:
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	get_tree().root.add_child(level)
 	level.player.controls.scripted = true
 	level.player.running = true
@@ -54,20 +54,20 @@ func test_nave_can_be_crossed_on_foot() -> void:
 
 ## M3 : trois sortes d'ennemis gardent la chapelle ; le héros y réapparaît.
 func test_chapel_has_enemies_and_respawn() -> void:
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	get_tree().root.add_child(level)
 	await get_tree().process_frame
 	var enemies := level.find_children("*", "Enemy", true, false)
-	assert_eq(enemies.size(), level.enemies_layout.size())
+	assert_eq(enemies.size(), level.room.enemies_layout.size())
 	assert_eq(level.find_children("*", "Penitent", true, false).size(), 2)
 	assert_eq(level.find_children("*", "Desservant", true, false).size(), 1)
 	assert_eq(level.find_children("*", "Hierophant", true, false).size(), 1)
-	assert_eq(level.player_ref, level.player)
-	assert_almost_eq(level.spawn_point.x, level.player.global_position.x, 0.01)
+	assert_eq(level.room.player_ref, level.player)
+	assert_almost_eq(level.room.spawn_point.x, level.player.global_position.x, 0.01)
 
 
 func test_player_hud_shows_health_and_fades_on_death() -> void:
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	get_tree().root.add_child(level)
 	await get_tree().process_frame
 	var hud := level.get_node("PlayerHud") as PlayerHud
@@ -83,7 +83,7 @@ func test_player_hud_shows_health_and_fades_on_death() -> void:
 ## Le héros a ses propres lumières (face et contre-jour), qui n'éclairent ni
 ## le décor ni les ennemis (calque de rendu 1).
 func test_hero_lights_only_light_the_hero() -> void:
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	get_tree().root.add_child(level)
 	var model := level.player.get_node(^"Visual/Model") as CaptiveModel
 	for light_name: String in ["CharacterLight", "RimLight"]:
@@ -101,7 +101,7 @@ func test_hero_lights_only_light_the_hero() -> void:
 ## Le jeu tourne 30 % plus vite dans la chapelle, et revient à la normale
 ## quand elle est déchargée (les autres salles et les tests n'en héritent pas).
 func test_game_speed_applies_and_resets() -> void:
-	level = load("res://scenes/levels/test_chapel/test_chapel.tscn").instantiate() as TestChapel
+	level = load("res://scenes/world/world.tscn").instantiate() as World
 	get_tree().root.add_child(level)
 	assert_almost_eq(Engine.time_scale, 1.3, 0.001)
 	get_tree().root.remove_child(level)
